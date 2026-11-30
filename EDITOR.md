@@ -99,6 +99,31 @@ function update() {
 }
 ```
 
+### `hasKey()`
+Returns `true` if the character is currently holding a keycard, or `false` otherwise. Useful in `update()` loops to decide whether to search for a key or head for the locked door.
+
+### `getPosition()`
+Returns an object `{ x, y }` with the character's current position in game units (**1 tile = 10 units**), matching the hover coordinates shown in the bottom bar (`x = 0` at the left edge, `y = 0` at the bottom edge).
+
+### `getSpeed()`
+Returns an object `{ x, y }` with the character's current velocity in units per second (`+x` right, `-x` left, `+y` moving upward, `-y` falling downward).
+
+### `isTouching(type)`
+Returns `true` if the character is currently touching a surface of the given type, or `false` otherwise.
+* **`type`** (optional, default `'ground'`): Supported values are `'ground'` (any walkable floor, ramp, or platform), `'wall'` (left or right wall/door), `'left'`, `'right'`, `'ceiling'`, `'platform'` (one-way or intact glass platform), `'glass'` (intact glass platform), and `'any'`.
+
+Example:
+```javascript
+function update() {
+  if (isTouching('ground') && detect(0, 'ground', 15)) {
+    jump();
+  }
+  if (hasKey() && getPosition().x < 200) {
+    moveRight();
+  }
+}
+```
+
 ### `sleep(ms)`
 Pauses your code execution for the specified number of milliseconds. You do not need to write `await` or `async`. The game automatically handles the timing for you. While sleeping, the tick loop waits so you will not get overlapping updates.
 

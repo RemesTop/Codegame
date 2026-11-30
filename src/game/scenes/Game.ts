@@ -108,6 +108,10 @@ export class Game extends Phaser.Scene {
             jump: () => this.player.jump(),
             detect: (angle?: number, type?: string, maxDistance?: number) =>
                 this.detect(angle, type, maxDistance),
+            hasKey: () => Boolean(this.player?.hasKeycard),
+            getPosition: () => this.getPlayerPosition(),
+            getSpeed: () => this.getPlayerSpeed(),
+            isTouching: (type?: string) => this.isPlayerTouching(type),
             track: (label: string, valueOrGetter?: any) =>
                 this.hud.registerTrack(label, valueOrGetter),
         };
@@ -722,6 +726,100 @@ export class Game extends Phaser.Scene {
             type,
             maxDistance
         );
+    }
+
+    /**
+     * Returns the player's current position in player-facing units (1 tile = 10 units),
+     * matching the bottom-bar hover coordinates (origin at bottom-left of the level).
+     */
+    private getPlayerPosition(): { x: number; y: number } {
+        if (!this.player) {
+            return { x: 0, y: 0 };
+        }
+        const tileW = this.currentLevel?.map.tileWidth ?? 64;
+        const tileH = this.currentLevel?.map.tileHeight ?? 64;
+        const mapHeight = this.currentLevel?.map.heightInPixels ?? this.scale.height;
+        return {
+            x: Math.round(pixelsToUnits(this.player.x, tileW)),
+            y: Math.round(pixelsToUnits(mapHeight - this.player.y, tileH)),
+        };
+    }
+
+    /**
+     * Returns the player's current velocity in units per second (1 tile = 10 units),
+     * with +x right and +y up.
+     */
+    private getPlayerSpeed(): { x: number; y: number } {
+        const body = this.player?.body as Phaser.Physics.Arcade.Body | null;
+        if (!body) {
+            return { x: 0, y: 0 };
+        }
+        const tileW = this.currentLevel?.map.tileWidth ?? 64;
+        const tileH = this.currentLevel?.map.tileHeight ?? 64;
+        return {
+            x: Math.round(pixelsToUnits(body.velocity.x, tileW)),
+            y: Math.round(pixelsToUnits(-body.velocity.y, tileH)),
+        };
+    }
+
+    /**
+     * Checks whether the player is currently touching a surface of the given type:
+     * 'ground' (default), 'wall', 'left', 'right', 'ceiling', 'platform', 'glass', or 'any'.
+     */
+    private isPlayerTouching(type: string = 'ground'): boolean {
+        const body = this.player?.body as Phaser.Physics.Arcade.Body | null;
+        if (!body) {
+            return false;
+        }
+
+        const normalized =
+            typeof type === 'string' && type.trim() !== ''
+                ? type.trim().toLowerCase()
+                : 'ground';
+
+        const onGround = body.blocked.down || body.touching.down;
+        const onLeft = body.blocked.left || body.touching.left;
+        const onRight = body.blocked.right || body.touching.right;
+        const onCeiling = body.blocked.up || body.touching.up;
+
+        switch (normalized) {
+            case 'ground':
+                return onGround;
+            case 'wall':
+                return onLeft || onRight;
+            case 'left':
+                return onLeft;
+            case 'right':
+                return onRight;
+            case 'ceiling':
+                return onCeiling;
+            case 'any':
+                return onGround || onLeft || onRight || onCeiling;
+            case 'platform':
+            case 'glass': {
+                if (!onGround || !this.currentLevel) return false;
+                const { oneWayGids, glassGids, collidingLayers } = this.currentLevel;
+                for (const layer of collidingLayers) {
+                    const tiles = layer.getTilesWithinWorldXY(
+                        body.position.x + 2,
+                        body.bottom - 2,
+                        Math.max(1, body.width - 4),
+                        6,
+                        { isNotEmpty: true }
+                    );
+                    for (const tile of tiles) {
+                        if (Math.abs(body.bottom - tile.getTop()) > 4) continue;
+                        const isGlass = glassGids?.has(tile.index) && tile.visible !== false;
+                        const isOneWay = oneWayGids?.has(tile.index);
+                        if (normalized === 'glass' && isGlass) return true;
+                        if (normalized === 'platform' && (isOneWay || isGlass)) return true;
+                    }
+                }
+                return false;
+            }
+            default:
+                return false;
+        }
     }
 
     /**

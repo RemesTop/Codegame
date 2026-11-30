@@ -361,6 +361,10 @@ describe('castRay & Raycaster.detect', () => {
                 stop: vi.fn(),
                 jump: vi.fn(),
                 detect: detectMock,
+                hasKey: vi.fn(() => false),
+                getPosition: vi.fn(() => ({ x: 0, y: 0 })),
+                getSpeed: vi.fn(() => ({ x: 0, y: 0 })),
+                isTouching: vi.fn(() => false),
                 track: trackMock,
             },
             vi.fn()

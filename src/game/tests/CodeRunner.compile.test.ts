@@ -20,6 +20,10 @@ let api: {
   stop: ReturnType<typeof vi.fn>;
   jump: ReturnType<typeof vi.fn>;
   detect: ReturnType<typeof vi.fn>;
+  hasKey: ReturnType<typeof vi.fn>;
+  getPosition: ReturnType<typeof vi.fn>;
+  getSpeed: ReturnType<typeof vi.fn>;
+  isTouching: ReturnType<typeof vi.fn>;
   track: ReturnType<typeof vi.fn>;
 };
 let sleepfn: ReturnType<typeof vi.fn>;
@@ -32,6 +36,10 @@ beforeEach(() => {
     stop: vi.fn(),
     jump: vi.fn(),
     detect: vi.fn(),
+    hasKey: vi.fn(() => false),
+    getPosition: vi.fn(() => ({ x: 10, y: 20 })),
+    getSpeed: vi.fn(() => ({ x: 50, y: 0 })),
+    isTouching: vi.fn(() => true),
     track: vi.fn(),
   };
   sleepfn = vi.fn();
@@ -138,4 +146,27 @@ test('compilePlayerCode should support arrow helpers that call sleep', async () 
 
   expect(sleep).toHaveBeenCalledWith(10);
   expect(api.moveRight).toHaveBeenCalledTimes(1);
+});
+
+test('compilePlayerCode exposes hasKey, getPosition, getSpeed, and isTouching', async () => {
+  api.hasKey.mockReturnValue(true);
+  const script = compilePlayerCode(
+    `
+      function start() {
+        if (hasKey() && isTouching('ground') && getPosition().x === 10 && getSpeed().x === 50) {
+          jump();
+        }
+      }
+    `,
+    api,
+    sleepfn,
+  );
+
+  await script.start?.();
+
+  expect(api.hasKey).toHaveBeenCalledTimes(1);
+  expect(api.isTouching).toHaveBeenCalledWith('ground');
+  expect(api.getPosition).toHaveBeenCalledTimes(1);
+  expect(api.getSpeed).toHaveBeenCalledTimes(1);
+  expect(api.jump).toHaveBeenCalledTimes(1);
 });

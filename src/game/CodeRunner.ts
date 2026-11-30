@@ -6,6 +6,10 @@ export interface RobotAPI {
     stop: () => void;
     jump: () => void;
     detect: (angle?: number, type?: string, maxDistance?: number) => number | boolean | undefined;
+    hasKey: () => boolean;
+    getPosition: () => { x: number; y: number };
+    getSpeed: () => { x: number; y: number };
+    isTouching: (type?: string) => boolean;
     track: (label: string, valueOrGetter?: any) => void;
 }
 
@@ -701,6 +705,10 @@ export function injectLoopProtection(code: string): string {
             'stop',
             'jump',
             'detect',
+            'hasKey',
+            'getPosition',
+            'getSpeed',
+            'isTouching',
             'track',
             'sleep',
             'window',
@@ -729,6 +737,10 @@ export function injectLoopProtection(code: string): string {
             api.stop,
             api.jump,
             api.detect,
+            api.hasKey,
+            api.getPosition,
+            api.getSpeed,
+            api.isTouching,
             api.track,
             sleepFn,
             undefined, // shadows window

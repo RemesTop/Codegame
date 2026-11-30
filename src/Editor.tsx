@@ -81,6 +81,30 @@ declare function detect(angle?: number, type?: 'any' | 'ground' | 'platform' | '
 declare function detect(angle: number, type: 'any' | 'ground' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string, maxDistance: number): boolean;
 
 /**
+ * Returns true if the character is currently holding a keycard, or false otherwise.
+ */
+declare function hasKey(): boolean;
+
+/**
+ * Returns the character's current position in game units (1 tile = 10 units),
+ * matching the bottom-bar hover coordinates (origin at bottom-left of the level).
+ */
+declare function getPosition(): { x: number; y: number };
+
+/**
+ * Returns the character's current horizontal and vertical speed in units per second
+ * (1 tile = 10 units, with +x right and +y up).
+ */
+declare function getSpeed(): { x: number; y: number };
+
+/**
+ * Returns true if the character is currently touching the given surface type.
+ *
+ * @param type Surface type: 'ground' (default), 'wall', 'left', 'right', 'ceiling', 'platform', 'glass', or 'any'.
+ */
+declare function isTouching(type?: 'ground' | 'wall' | 'left' | 'right' | 'ceiling' | 'platform' | 'glass' | 'any' | string): boolean;
+
+/**
  * Displays and tracks a variable in the top-right corner of the game view.
  * Call once during initialization to automatically track value changes on each tick.
  * 
