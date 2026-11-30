@@ -16,6 +16,7 @@ vi.mock('phaser', () => ({
 
 import { TilemapCollider } from '../TilemapCollider';
 import { GlassPlatformManager } from '../GlassPlatformManager';
+import { JUMP_PAD_LAUNCH_VELOCITY_Y, JumpPadManager } from '../JumpPadManager';
 import type { LoadedLevel } from '../LevelLoader';
 
 interface TestTileSpec {
@@ -384,5 +385,53 @@ describe('TilemapCollider one-way platforms', () => {
         glass.notifyJumpOff();
         expect(glass.getStatus(glassTile as never)).toBe('broken');
         expect(glassTile.visible).toBe(false);
+    });
+
+    test('jump pad launches player upward ~5 tiles, animates spring extension, and retracts', () => {
+        const padTile = {
+            index: 41,
+            x: 10,
+            y: 8,
+            visible: true,
+            getLeft: () => 640,
+            getRight: () => 704,
+            getTop: () => 512,
+            getBottom: () => 576,
+        };
+        const layer = {
+            forEachTile: vi.fn((cb: (t: typeof padTile) => void) => cb(padTile)),
+        };
+        const level = {
+            collidingLayers: [layer],
+            jumpPadGids: new Set([41]),
+        } as unknown as LoadedLevel;
+
+        const body = {
+            enable: true,
+            width: 62,
+            height: 112,
+            position: { x: 641, y: 464 }, // bottom = 576, standing directly on jump pad
+            velocity: { x: 0, y: 0 },
+            blocked: { down: true },
+            touching: { down: true },
+            setVelocityY: vi.fn(function (this: { velocity: { y: number } }, vy: number) {
+                this.velocity.y = vy;
+            }),
+        };
+
+        const pads = new JumpPadManager({} as never, level);
+        expect(pads.getExtension(0)).toBe(0);
+
+        // Launches player upward and pops spring open
+        expect(pads.checkPlayerLaunch({ body } as never)).toBe(true);
+        expect(body.setVelocityY).toHaveBeenCalledWith(-JUMP_PAD_LAUNCH_VELOCITY_Y);
+        expect(body.velocity.y).toBe(-JUMP_PAD_LAUNCH_VELOCITY_Y);
+        expect(pads.getExtension(0)).toBeGreaterThan(0);
+
+        // Extends to peak around 90ms and retracts back to 0 by 500ms
+        pads.update(90, false);
+        expect(pads.getExtension(0)).toBeGreaterThanOrEqual(1);
+        pads.update(400, false);
+        expect(pads.getExtension(0)).toBe(0);
     });
 });

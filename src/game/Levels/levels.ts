@@ -19,6 +19,7 @@ import level7Data from './Level-7.json';
  * - 'brittle': Full 64x64 tile replaced at load time by a brittle block that fades out after being stepped on.
  * - 'one-way': Jump-through platform tile (passable from below and the sides; solid on top when falling from above).
  * - 'glass': Breakable jump-through glass platform (cracks when stepped on, shatters after ~500ms or immediately on jump-off).
+ * - 'jump-pad': Mechanical spring pad that launches the player upward ~5 tiles on contact.
  */
 export type TileShape =
     | 'solid'
@@ -30,7 +31,8 @@ export type TileShape =
     | 'danger'
     | 'brittle'
     | 'one-way'
-    | 'glass';
+    | 'glass'
+    | 'jump-pad';
 
 export interface TilesetConfig {
     /** Tileset name matching the embedded tileset name in Tiled JSON. */
@@ -211,6 +213,7 @@ export const TILESETS: Record<string, TilesetConfig> = {
             37: 'one-way',
             38: 'one-way',
             39: 'glass',
+            40: 'jump-pad',
             43: 'brittle',
             44: 'danger',
         },

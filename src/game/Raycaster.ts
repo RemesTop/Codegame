@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { LoadedLevel } from './LevelLoader';
 
-export type DetectTargetType = 'any' | 'ground' | 'platform' | 'glass' | 'goal' | 'danger' | 'key' | 'door' | string;
+export type DetectTargetType = 'any' | 'ground' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string;
 
 /** Number of player-facing coordinate and distance units per tile (1 tile = 10 units). */
 export const UNITS_PER_TILE = 10;
@@ -374,6 +374,18 @@ export function castRay(
                             tileBottom
                         );
                         hitType = 'glass';
+                    } else if (level.jumpPadGids?.has(tile.index)) {
+                        t = rayIntersectAABB(
+                            originX,
+                            originY,
+                            dx,
+                            dy,
+                            tileLeft,
+                            tileTop,
+                            tileRight,
+                            tileBottom
+                        );
+                        hitType = 'jump-pad';
                     } else if (level.dangerGids?.has(tile.index)) {
                         t = rayIntersectAABB(
                             originX,

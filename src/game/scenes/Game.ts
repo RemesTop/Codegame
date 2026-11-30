@@ -7,6 +7,7 @@ import { LevelLoader, LoadedLevel } from '../LevelLoader';
 import { getLevelIdFromUrl } from '../Levels/levels';
 import { TilemapCollider } from '../TilemapCollider';
 import { GlassPlatformManager } from '../GlassPlatformManager';
+import { JumpPadManager } from '../JumpPadManager';
 import { DetectObjectTarget, pixelsToUnits, Raycaster } from '../Raycaster';
 import { ParallaxBackground } from '../ParallaxBackground';
 
@@ -35,6 +36,7 @@ export class Game extends Phaser.Scene {
     private currentLevel: LoadedLevel | null = null;
     private tilemapCollider: TilemapCollider | null = null;
     private glassPlatforms: GlassPlatformManager | null = null;
+    private jumpPads: JumpPadManager | null = null;
     private goalMarker: Phaser.GameObjects.Image | null = null;
     private goalTeleportBars: TeleportBeamBar[] = [];
     private keycardEntities: KeycardEntity[] = [];
@@ -79,6 +81,7 @@ export class Game extends Phaser.Scene {
         this.load.image('goal-teleport', 'teleport1.png');
         Player.preload(this);
         LevelLoader.preload(this);
+        JumpPadManager.preload(this);
     }
 
     create() {
@@ -147,6 +150,8 @@ export class Game extends Phaser.Scene {
             this.tilemapCollider = null;
             this.glassPlatforms?.destroy();
             this.glassPlatforms = null;
+            this.jumpPads?.destroy();
+            this.jumpPads = null;
             this.destroyLevelInteractables();
             this.destroyGoalTeleportEffect();
             this.goalMarker?.destroy();
@@ -172,6 +177,8 @@ export class Game extends Phaser.Scene {
         this.tilemapCollider = null;
         this.glassPlatforms?.destroy();
         this.glassPlatforms = null;
+        this.jumpPads?.destroy();
+        this.jumpPads = null;
         this.destroyLevelInteractables();
         this.destroyGoalTeleportEffect();
         this.goalMarker?.destroy();
@@ -199,6 +206,7 @@ export class Game extends Phaser.Scene {
         }
 
         this.glassPlatforms = new GlassPlatformManager(this, loaded);
+        this.jumpPads = new JumpPadManager(this, loaded);
         this.tilemapCollider = new TilemapCollider(
             this,
             this.player,
@@ -476,8 +484,10 @@ export class Game extends Phaser.Scene {
         this.animateWorldKeycards(time);
         this.updateGoalTeleportEffect(delta);
         this.glassPlatforms?.update(delta, this.isSimulating, this.isPaused);
+        this.jumpPads?.update(delta, this.isPaused);
         if (!this.isSimulating || !this.player) return;
         this.player.update(delta);
+        this.jumpPads?.checkPlayerLaunch(this.player);
         this.checkKeycardPickups();
         this.updateDoors();
         if (this.checkDangerTouched()) return;
@@ -993,6 +1003,7 @@ export class Game extends Phaser.Scene {
         this.raycaster?.clearVisuals();
         this.tilemapCollider?.reset();
         this.glassPlatforms?.reset();
+        this.jumpPads?.reset();
         this.resetLevelInteractables();
         this.player.reset();
         this.hud.reset();
@@ -1039,6 +1050,7 @@ export class Game extends Phaser.Scene {
         this.raycaster?.clearVisuals();
         this.tilemapCollider?.reset();
         this.glassPlatforms?.reset();
+        this.jumpPads?.reset();
         this.resetLevelInteractables();
         this.player.reset();
         this.hud.reset();

@@ -32,6 +32,7 @@ function createMockLevel(
         ceilingRampRightGids?: number[];
         oneWayGids?: number[];
         glassGids?: number[];
+        jumpPadGids?: number[];
         dangerGids?: number[];
         tileSize?: number;
     }
@@ -72,6 +73,7 @@ function createMockLevel(
         ceilingRampRightGids: new Set(options?.ceilingRampRightGids ?? [5]),
         oneWayGids: new Set(options?.oneWayGids ?? [7]),
         glassGids: new Set(options?.glassGids ?? [8]),
+        jumpPadGids: new Set(options?.jumpPadGids ?? [9]),
         dangerGids: new Set(options?.dangerGids ?? [6]),
         spawn: { x: 0, y: 0 },
         goal: null,
@@ -437,5 +439,15 @@ describe('castRay & Raycaster.detect', () => {
         glassTile.visible = false;
         expect(raycaster.detect(16, 16, level, [], 0, 'glass')).toBeUndefined();
         expect(raycaster.detect(16, 16, level, [], 0, 'ground')).toBe(35);
+    });
+
+    test('detects jump pad tiles as "jump-pad" and "any"', () => {
+        const level = createMockLevel([[0, 0, 9, 1]]);
+        const { scene } = createMockScene();
+        const raycaster = new Raycaster(scene);
+
+        expect(raycaster.detect(16, 16, level, [], 0, 'jump-pad')).toBe(15);
+        expect(raycaster.detect(16, 16, level, [], 0, 'any')).toBe(15);
+        expect(raycaster.detect(16, 16, level, [], 0, 'ground')).toBeUndefined();
     });
 });
