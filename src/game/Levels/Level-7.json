@@ -69,7 +69,7 @@
                  "visible":true,
                  "width":0,
                  "x":96,
-                 "y":208
+                 "y":256
                 }, 
                 {
                  "height":0,
@@ -82,7 +82,7 @@
                  "visible":true,
                  "width":0,
                  "x":160,
-                 "y":2432
+                 "y":2464
                 }, 
                 {
                  "height":0,
@@ -95,7 +95,7 @@
                  "visible":true,
                  "width":0,
                  "x":1184,
-                 "y":96
+                 "y":160
                 }, 
                 {
                  "height":0,
@@ -108,7 +108,7 @@
                  "visible":true,
                  "width":0,
                  "x":1440,
-                 "y":144
+                 "y":160
                 }],
          "opacity":1,
          "type":"objectgroup",

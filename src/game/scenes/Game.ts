@@ -82,8 +82,9 @@ export class Game extends Phaser.Scene {
     }
 
     create() {
-        // Render 64x64 tiles at 0.5x zoom on a 1024x832 canvas for crisp 1:1 screen resolution
-        this.cameras.main?.setZoom?.(0.5);
+        // Render 64x64 tiles at native 1x zoom on a 2048x1664 canvas (CSS scales to fit)
+        // so the player rig and tiles stay sharp instead of downsampling to 1024x832.
+        this.cameras.main?.setZoom?.(1);
 
         // 2-layer parallax background (far starry sky underneath, city skyline on top)
         this.parallaxBg = new ParallaxBackground(this);
@@ -341,7 +342,7 @@ export class Game extends Phaser.Scene {
                 }
 
                 const cam = this.cameras.main;
-                const wheelScale = 1;
+                const wheelScale = 2;
                 const zoom = cam.zoom || 1;
                 const scaledX = (deltaX * wheelScale) / zoom;
                 const scaledY = (deltaY * wheelScale) / zoom;
