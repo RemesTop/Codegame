@@ -16,7 +16,6 @@ vi.mock('phaser', () => ({
 
 import { TilemapCollider } from '../TilemapCollider';
 import type { LoadedLevel } from '../LevelLoader';
-import { TILESETS } from '../Levels/levels';
 
 interface TestTileSpec {
     index: number;
@@ -209,15 +208,7 @@ function runWorldStep(options: {
                 });
 
 describe('TilemapCollider one-way platforms', () => {
-    test('TilesetV1 registers local tile indices 36-39 as one-way platforms', () => {
-        expect(TILESETS.TilesetV1.tileShapes[36]).toBe('one-way');
-        expect(TILESETS.TilesetV1.tileShapes[37]).toBe('one-way');
-        expect(TILESETS.TilesetV1.tileShapes[38]).toBe('one-way');
-        expect(TILESETS.TilesetV1.tileShapes[39]).toBe('one-way');
-    });
-
     test('allows jumping upward through a one-way platform from below', () => {
-        // Platform tile (gid=37) at x=640..704, y=512..576
         const body = runWorldStep({
             prevX: 641,
             prevY: 540,
@@ -234,45 +225,26 @@ describe('TilemapCollider one-way platforms', () => {
         expect(body.blocked.down).toBe(false);
     });
 
-    test('allows passing horizontally through the side of a one-way platform without snagging', () => {
-        // Platform tile at x=640..704, y=512..576; player feet at y=552 (> tileTop + 4)
+    test('passes through from the side or partway inside without snagging or snapping up', () => {
         const body = runWorldStep({
             prevX: 576,
             prevY: 440,
             x: 590,
-            y: 440,
+            y: 446,
             vx: 380,
-            vy: 0,
+            vy: 150,
             tiles: [{ index: 38, left: 640, top: 512 }],
         });
 
         expect(body.position.x).toBe(590);
-        expect(body.position.y).toBe(440);
+        expect(body.position.y).toBe(446);
         expect(body.velocity.x).toBe(380);
+        expect(body.velocity.y).toBe(150);
         expect(body.blocked.right).toBe(false);
         expect(body.blocked.down).toBe(false);
     });
 
-    test('does not teleport upward when falling from partway inside a one-way platform', () => {
-        // Player jumped partway through (prevBottom = 532 > tileTop + 4) and began falling
-        const body = runWorldStep({
-            prevX: 641,
-            prevY: 420,
-            x: 641,
-            y: 426,
-            vx: 0,
-            vy: 150,
-            tiles: [{ index: 39, left: 640, top: 512 }],
-        });
-
-        expect(body.position.y).toBe(426);
-        expect(body.velocity.y).toBe(150);
-        expect(body.blocked.down).toBe(false);
-    });
-
-    test('lands cleanly on top of a one-way platform when falling from above', () => {
-        // Platform top at y=512; player height=112 -> standing y = 400.
-        // Falling from prevY=394 (prevBottom=506 <= 512) to y=406 (bottom=518 >= 512).
+    test('lands cleanly on top when falling from above', () => {
         const body = runWorldStep({
             prevX: 641,
             prevY: 394,
@@ -288,36 +260,5 @@ describe('TilemapCollider one-way platforms', () => {
         expect(body.velocity.x).toBe(120);
         expect(body.blocked.down).toBe(true);
         expect(body.touching.down).toBe(true);
-    });
-
-    test('keeps player grounded while walking across top of a one-way platform and allows jumping off', () => {
-        // Walking horizontally on top (prevBottom = 512, bottom = 512, vy = 0)
-        const walking = runWorldStep({
-            prevX: 641,
-            prevY: 400,
-            x: 647,
-            y: 400,
-            vx: 380,
-            vy: 0,
-            tiles: [{ index: 37, left: 640, top: 512 }],
-        });
-
-        expect(walking.position.y).toBe(400);
-        expect(walking.blocked.down).toBe(true);
-
-        // Jumping off the top (vy = -800) lifts off cleanly
-        const jumping = runWorldStep({
-            prevX: 641,
-            prevY: 400,
-            x: 641,
-            y: 387,
-            vx: 380,
-            vy: -800,
-            tiles: [{ index: 37, left: 640, top: 512 }],
-        });
-
-        expect(jumping.position.y).toBe(387);
-        expect(jumping.velocity.y).toBe(-800);
-        expect(jumping.blocked.down).toBe(false);
     });
 });

@@ -28,6 +28,8 @@ let api: {
   moveRight: ReturnType<typeof vi.fn>;
   moveLeft: ReturnType<typeof vi.fn>;
   stop: ReturnType<typeof vi.fn>;
+  jump: ReturnType<typeof vi.fn>;
+  detect: ReturnType<typeof vi.fn>;
   track: ReturnType<typeof vi.fn>;
 };
 let testRunner: CodeRunner;
@@ -63,6 +65,8 @@ beforeEach(() => {
     moveRight: vi.fn(),
     moveLeft: vi.fn(),
     stop: vi.fn(),
+    jump: vi.fn(),
+    detect: vi.fn(),
     track: vi.fn(),
   };
 
