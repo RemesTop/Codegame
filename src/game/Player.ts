@@ -1,6 +1,6 @@
-import * as Phaser from 'phaser';
+import * as Phaser from "phaser";
 
-export type MovementState = 'LEFT' | 'RIGHT' | 'STOP';
+export type MovementState = "LEFT" | "RIGHT" | "STOP";
 
 interface SleepParticle {
     text: Phaser.GameObjects.Text;
@@ -37,14 +37,14 @@ const IDLE_BACK_ARM_ROT = -0.28;
 const IDLE_BACK_FOREARM_ROT = 0.56;
 
 const PLAYER_PART_TEXTURES: ReadonlyArray<{ key: string; path: string }> = [
-    { key: 'player-head', path: 'Player/character_head.png' },
-    { key: 'player-core', path: 'Player/character_core.png' },
-    { key: 'player-arm1-high', path: 'Player/arm1_high.png' },
-    { key: 'player-arm1-low', path: 'Player/arm1_low.png' },
-    { key: 'player-arm2-high', path: 'Player/arm2_high.png' },
-    { key: 'player-arm2-low', path: 'Player/arm2_low.png' },
-    { key: 'player-leg-front', path: 'Player/leg_front.png' },
-    { key: 'player-leg-back', path: 'Player/leg_back.png' },
+    { key: "player-head", path: "Player/character_head.png" },
+    { key: "player-core", path: "Player/character_core.png" },
+    { key: "player-arm1-high", path: "Player/arm1_high.png" },
+    { key: "player-arm1-low", path: "Player/arm1_low.png" },
+    { key: "player-arm2-high", path: "Player/arm2_high.png" },
+    { key: "player-arm2-low", path: "Player/arm2_low.png" },
+    { key: "player-leg-front", path: "Player/leg_front.png" },
+    { key: "player-leg-back", path: "Player/leg_back.png" },
 ];
 
 /**
@@ -53,7 +53,7 @@ const PLAYER_PART_TEXTURES: ReadonlyArray<{ key: string; path: string }> = [
  * procedural 2D cutout rig animation, and collision boundaries.
  */
 export class Player extends Phaser.Physics.Arcade.Sprite {
-    public movementState: MovementState = 'STOP';
+    public movementState: MovementState = "STOP";
 
     // Spawn / Reset position
     private spawnX: number;
@@ -96,11 +96,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
     }
 
-    constructor(scene: Phaser.Scene, x: number, y: number, texture: string = 'player-hitbox') {
+    constructor(
+        scene: Phaser.Scene,
+        x: number,
+        y: number,
+        texture: string = "player-hitbox",
+    ) {
         const useRig =
-            Boolean(scene.textures?.exists?.('player-head')) &&
-            typeof scene.add?.container === 'function';
-        const baseTexture = useRig ? 'player-hitbox' : texture;
+            Boolean(scene.textures?.exists?.("player-head")) &&
+            typeof scene.add?.container === "function";
+        const baseTexture = useRig ? "player-hitbox" : texture;
 
         // Generate an invisible 62x112 hitbox texture when the rig is active,
         // or a visible fallback box if body-part textures are not loaded.
@@ -112,7 +117,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
                 gfx.lineStyle(4, 0xffffff, 1);
                 gfx.strokeRect(0, 0, PLAYER_HITBOX_WIDTH, PLAYER_HITBOX_HEIGHT);
             }
-            gfx.generateTexture(baseTexture, PLAYER_HITBOX_WIDTH, PLAYER_HITBOX_HEIGHT);
+            gfx.generateTexture(
+                baseTexture,
+                PLAYER_HITBOX_WIDTH,
+                PLAYER_HITBOX_HEIGHT,
+            );
             gfx.destroy();
         }
 
@@ -125,7 +134,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         scene.physics.add.existing(this);
 
         const body = this.body as Phaser.Physics.Arcade.Body | null;
-        if (body && typeof body.setSize === 'function') {
+        if (body && typeof body.setSize === "function") {
             body.setSize(PLAYER_HITBOX_WIDTH, PLAYER_HITBOX_HEIGHT, true);
         }
 
@@ -156,9 +165,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
         // 1. Determine target horizontal velocity
         let targetVx = 0;
-        if (this.movementState === 'RIGHT') {
+        if (this.movementState === "RIGHT") {
             targetVx = this.maxSpeedX;
-        } else if (this.movementState === 'LEFT') {
+        } else if (this.movementState === "LEFT") {
             targetVx = -this.maxSpeedX;
         }
 
@@ -168,10 +177,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
         let currentVx = body.velocity.x;
         if (currentVx < targetVx) {
-            const rate = targetVx === 0 ? this.decelerationX : this.accelerationX;
+            const rate =
+                targetVx === 0 ? this.decelerationX : this.accelerationX;
             currentVx = Math.min(currentVx + rate * dt, targetVx);
         } else if (currentVx > targetVx) {
-            const rate = targetVx === 0 ? this.decelerationX : this.accelerationX;
+            const rate =
+                targetVx === 0 ? this.decelerationX : this.accelerationX;
             currentVx = Math.max(currentVx - rate * dt, targetVx);
         }
 
@@ -187,43 +198,70 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
      */
     private buildCharacterRig(): void {
         const add = this.scene.add;
+        const scale = 0.25; // 1/4, png-files are 4 times bigger
 
         // 1. Back arm (behind torso and legs)
-        const arm2High = add.image(0, 0, 'player-arm2-high').setOrigin(0.75, 0.2);
-        const arm2Low = add.image(0, 0, 'player-arm2-low').setOrigin(0.22, 0.2);
+        const arm2High = add
+            .image(0, 0, "player-arm2-high")
+            .setOrigin(0.75, 0.2)
+            .setScale(scale);
+        const arm2Low = add
+            .image(0, 0, "player-arm2-low")
+            .setOrigin(0.22, 0.2)
+            .setScale(scale);
         const backForearm = add.container(-7, 14, [arm2Low]);
         const backArm = add.container(18, -58, [arm2High, backForearm]);
 
         // 2. Legs (behind torso so hip tops stay tucked cleanly beneath the core)
-        const legBack = add.image(8, -34, 'player-leg-back').setOrigin(0.45, 0.15);
-        const legFront = add.image(-6, -35, 'player-leg-front').setOrigin(0.45, 0.15);
+        const legBack = add
+            .image(8, -34, "player-leg-back")
+            .setOrigin(0.45, 0.15)
+            .setScale(scale);
+        const legFront = add
+            .image(-6, -35, "player-leg-front")
+            .setOrigin(0.45, 0.15)
+            .setScale(scale);
 
         // 3. Torso core & CRT monitor head
-        const core = add.image(0, -54, 'player-core').setOrigin(0.5, 0.5);
-        const head = add.image(2, -66, 'player-head').setOrigin(0.5, 0.88);
+        const core = add
+            .image(0, -54, "player-core")
+            .setOrigin(0.5, 0.5)
+            .setScale(scale);
+        const head = add
+            .image(2, -66, "player-head")
+            .setOrigin(0.5, 0.88)
+            .setScale(scale);
 
         // 4. Front arm (forearm behind upper-arm elbow cap; keycard gripped inside claw behind pincers)
         let handKeycard: Phaser.GameObjects.Image | null = null;
         const forearmChildren: Phaser.GameObjects.GameObject[] = [];
-        if (this.scene.textures?.exists?.('keycard')) {
+        if (this.scene.textures?.exists?.("keycard")) {
             handKeycard = add
-                .image(15, 18, 'keycard')
+                .image(15, 18, "keycard")
                 .setOrigin(0.22, 0.5)
                 .setScale(0.55)
                 .setRotation(0.25)
                 .setVisible(false);
             forearmChildren.push(handKeycard);
         }
-        const arm1Low = add.image(0, 0, 'player-arm1-low').setOrigin(0.22, 0.2);
+        const arm1Low = add
+            .image(0, 0, "player-arm1-low")
+            .setOrigin(0.22, 0.2)
+            .setScale(scale);
         forearmChildren.push(arm1Low);
         const frontForearm = add.container(-9, 14, forearmChildren);
-        const arm1High = add.image(0, 0, 'player-arm1-high').setOrigin(0.75, 0.2);
+        const arm1High = add
+            .image(0, 0, "player-arm1-high")
+            .setOrigin(0.75, 0.2)
+            .setScale(scale);
         const frontArm = add.container(-10, -54, [frontForearm, arm1High]);
 
         const root = add.container(
             Math.round(this.x),
-            Math.round(this.y + PLAYER_HITBOX_HEIGHT / 2 + PLAYER_RIG_GROUND_OFFSET_Y),
-            [backArm, legBack, legFront, core, head, frontArm]
+            Math.round(
+                this.y + PLAYER_HITBOX_HEIGHT / 2 + PLAYER_RIG_GROUND_OFFSET_Y,
+            ),
+            [backArm, legBack, legFront, core, head, frontArm],
         );
         root.setScale(this.rigScale, this.rigScale);
         root.setDepth(this.depth ?? 10);
@@ -248,14 +286,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         const dt = delta / 1000;
         const body = this.body as Phaser.Physics.Arcade.Body | null;
 
-        if (this.movementState === 'LEFT' || currentVx < -10) {
+        if (this.movementState === "LEFT" || currentVx < -10) {
             this.facing = -1;
-        } else if (this.movementState === 'RIGHT' || currentVx > 10) {
+        } else if (this.movementState === "RIGHT" || currentVx > 10) {
             this.facing = 1;
         }
 
         const onFloor =
-            body && typeof body.onFloor === 'function' ? body.onFloor() : true;
+            body && typeof body.onFloor === "function" ? body.onFloor() : true;
         const vy = body?.velocity?.y ?? 0;
         const isAirborne = !onFloor || vy < -40;
         const speedRatio = Math.min(1, Math.abs(currentVx) / this.maxSpeedX);
@@ -309,26 +347,41 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         } else {
             // Idle: no breathing bob; smoothly relax arms down (hold front arm slightly up if carrying a keycard)
             targetFrontArm = this.hasKeycard ? -0.42 : IDLE_FRONT_ARM_ROT;
-            targetFrontForearm = this.hasKeycard ? 0.08 : IDLE_FRONT_FOREARM_ROT;
+            targetFrontForearm = this.hasKeycard
+                ? 0.08
+                : IDLE_FRONT_FOREARM_ROT;
             targetBackArm = IDLE_BACK_ARM_ROT;
             targetBackForearm = IDLE_BACK_FOREARM_ROT;
             blendRate = 7;
         }
 
         const blend = Math.min(1, 1 - Math.exp(-blendRate * dt));
-        const lerp = (cur: number, target: number) => cur + (target - cur) * blend;
+        const lerp = (cur: number, target: number) =>
+            cur + (target - cur) * blend;
 
-        this.rig.legFront.rotation = lerp(this.rig.legFront.rotation, targetLegFront);
-        this.rig.legBack.rotation = lerp(this.rig.legBack.rotation, targetLegBack);
-        this.rig.frontArm.rotation = lerp(this.rig.frontArm.rotation, targetFrontArm);
+        this.rig.legFront.rotation = lerp(
+            this.rig.legFront.rotation,
+            targetLegFront,
+        );
+        this.rig.legBack.rotation = lerp(
+            this.rig.legBack.rotation,
+            targetLegBack,
+        );
+        this.rig.frontArm.rotation = lerp(
+            this.rig.frontArm.rotation,
+            targetFrontArm,
+        );
         this.rig.frontForearm.rotation = lerp(
             this.rig.frontForearm.rotation,
-            targetFrontForearm
+            targetFrontForearm,
         );
-        this.rig.backArm.rotation = lerp(this.rig.backArm.rotation, targetBackArm);
+        this.rig.backArm.rotation = lerp(
+            this.rig.backArm.rotation,
+            targetBackArm,
+        );
         this.rig.backForearm.rotation = lerp(
             this.rig.backForearm.rotation,
-            targetBackForearm
+            targetBackForearm,
         );
         this.rig.core.rotation = lerp(this.rig.core.rotation, targetCoreRot);
         this.rig.head.rotation = lerp(this.rig.head.rotation, targetHeadRot);
@@ -357,7 +410,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     private ensurePostUpdateBound(): void {
         if (!this.postUpdateBound && this.scene?.events?.on) {
-            const eventName = Phaser.Scenes?.Events?.POST_UPDATE ?? 'postupdate';
+            const eventName =
+                Phaser.Scenes?.Events?.POST_UPDATE ?? "postupdate";
             this.scene.events.on(eventName, this.syncAttachments, this);
             this.postUpdateBound = true;
         }
@@ -368,12 +422,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             const body = this.body as Phaser.Physics.Arcade.Body | null;
             const bottomY = body
                 ? body.position.y + body.height
-                : this.y + (this.displayHeight || this.height || PLAYER_HITBOX_HEIGHT) / 2;
+                : this.y +
+                  (this.displayHeight || this.height || PLAYER_HITBOX_HEIGHT) /
+                      2;
             const facing = this.facing ?? 1;
             const scale = this.rigScale ?? 0.96;
             this.rig.root.setPosition(
                 Math.round(this.x),
-                Math.round(bottomY + PLAYER_RIG_GROUND_OFFSET_Y)
+                Math.round(bottomY + PLAYER_RIG_GROUND_OFFSET_Y),
             );
             this.rig.root.setScale(facing * scale, scale);
             this.rig.root.setDepth(this.depth ?? 10);
@@ -392,7 +448,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         if (hasKeycard) {
             if (!this.heldKeycardSprite && this.scene?.add?.image) {
                 this.heldKeycardSprite = this.scene.add
-                    .image(Math.round(this.x), Math.round(this.y), 'keycard')
+                    .image(Math.round(this.x), Math.round(this.y), "keycard")
                     .setOrigin(0.5, 0.5)
                     .setDepth((this.depth ?? 10) + 1);
             }
@@ -422,7 +478,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         const offsetX = halfWidth + 36;
         this.heldKeycardSprite.setPosition(
             Math.round(this.x + offsetX),
-            Math.round(this.y - 8)
+            Math.round(this.y - 8),
         );
         this.heldKeycardSprite.setAlpha(this.alpha);
     }
@@ -433,7 +489,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     private updateSleepParticles(delta: number): void {
         if (this.sleepParticleCooldownMs > 0) {
-            this.sleepParticleCooldownMs = Math.max(0, this.sleepParticleCooldownMs - delta);
+            this.sleepParticleCooldownMs = Math.max(
+                0,
+                this.sleepParticleCooldownMs - delta,
+            );
         }
 
         if (this.isSleeping && this.sleepParticleCooldownMs <= 0) {
@@ -470,12 +529,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         const startX = this.x + offsetX;
         const startY = this.y + offsetY;
 
-        const text = this.scene.add.text(startX, startY, 'z', {
+        const text = this.scene.add.text(startX, startY, "z", {
             fontFamily: 'Consolas, Monaco, "Courier New", monospace',
-            fontSize: '26px',
-            fontStyle: 'bold',
-            color: '#ffffff',
-            stroke: '#0f172a',
+            fontSize: "26px",
+            fontStyle: "bold",
+            color: "#ffffff",
+            stroke: "#0f172a",
             strokeThickness: 6,
             resolution: 2,
         });
@@ -508,7 +567,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     public isOffScreen(): boolean {
         const worldBottom = Math.max(
             this.scene.scale.height,
-            this.scene.physics.world.bounds.bottom
+            this.scene.physics.world.bounds.bottom,
         );
         return this.y > worldBottom;
     }
@@ -521,15 +580,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // --- Exposed Movement API for Player Code ---
 
     public moveRight(): void {
-        this.movementState = 'RIGHT';
+        this.movementState = "RIGHT";
     }
 
     public moveLeft(): void {
-        this.movementState = 'LEFT';
+        this.movementState = "LEFT";
     }
 
     public stopMoving(): void {
-        this.movementState = 'STOP';
+        this.movementState = "STOP";
     }
 
     public jump(): void {
@@ -543,7 +602,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
      * Resets character state, velocity, and position back to starting spawn coordinates.
      */
     public reset(): void {
-        this.movementState = 'STOP';
+        this.movementState = "STOP";
         this.facing = 1;
         this.walkPhase = 0;
         this.resetRigPose();
@@ -551,7 +610,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.sleepParticleCooldownMs = 0;
         this.clearSleepParticles();
         this.setHasKeycard(false);
-        if (typeof this.setAlpha === 'function') {
+        if (typeof this.setAlpha === "function") {
             this.setAlpha(1);
         } else {
             this.alpha = 1;
@@ -569,7 +628,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     public override destroy(fromScene?: boolean): void {
         this.clearSleepParticles();
         if (this.postUpdateBound && this.scene?.events?.off) {
-            const eventName = Phaser.Scenes?.Events?.POST_UPDATE ?? 'postupdate';
+            const eventName =
+                Phaser.Scenes?.Events?.POST_UPDATE ?? "postupdate";
             this.scene.events.off(eventName, this.syncAttachments, this);
             this.postUpdateBound = false;
         }
