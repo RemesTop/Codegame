@@ -433,39 +433,121 @@ body {
 }
 
 @keyframes robot-servo-upper {
-    0%, 54%, 92%, 100% { transform: translateY(0px); }
-    58%, 85% { transform: translateY(-1.5px); }
+
+    0%,
+    54%,
+    92%,
+    100% {
+        transform: translateY(0px);
+    }
+
+    58%,
+    85% {
+        transform: translateY(-1.5px);
+    }
 }
 
 @keyframes robot-servo-head {
-    0%, 16% { transform: rotate(0deg); }
-    20%, 36% { transform: rotate(-6deg); }
-    40%, 52% { transform: rotate(4deg); }
-    56%, 100% { transform: rotate(0deg); }
+
+    0%,
+    16% {
+        transform: rotate(0deg);
+    }
+
+    20%,
+    36% {
+        transform: rotate(-6deg);
+    }
+
+    40%,
+    52% {
+        transform: rotate(4deg);
+    }
+
+    56%,
+    100% {
+        transform: rotate(0deg);
+    }
 }
 
 @keyframes robot-servo-front-arm {
-    0%, 54%, 91%, 100% { transform: rotate(-16deg); }
-    59%, 85% { transform: rotate(-56deg); }
+
+    0%,
+    54%,
+    91%,
+    100% {
+        transform: rotate(-16deg);
+    }
+
+    59%,
+    85% {
+        transform: rotate(-56deg);
+    }
 }
 
 @keyframes robot-servo-front-forearm {
-    0%, 54%, 91%, 100% { transform: rotate(30deg); }
-    59%, 65% { transform: rotate(-30deg); }
-    69%, 73% { transform: rotate(-8deg); }
-    77%, 84% { transform: rotate(-32deg); }
+
+    0%,
+    54%,
+    91%,
+    100% {
+        transform: rotate(30deg);
+    }
+
+    59%,
+    65% {
+        transform: rotate(-30deg);
+    }
+
+    69%,
+    73% {
+        transform: rotate(-8deg);
+    }
+
+    77%,
+    84% {
+        transform: rotate(-32deg);
+    }
 }
 
 @keyframes robot-servo-back-arm {
-    0%, 16%, 56%, 100% { transform: rotate(-14deg); }
-    20%, 36% { transform: rotate(-22deg); }
-    40%, 52% { transform: rotate(-8deg); }
+
+    0%,
+    16%,
+    56%,
+    100% {
+        transform: rotate(-14deg);
+    }
+
+    20%,
+    36% {
+        transform: rotate(-22deg);
+    }
+
+    40%,
+    52% {
+        transform: rotate(-8deg);
+    }
 }
 
 @keyframes robot-servo-back-forearm {
-    0%, 16%, 56%, 100% { transform: rotate(28deg); }
-    20%, 36% { transform: rotate(14deg); }
-    40%, 52% { transform: rotate(34deg); }
+
+    0%,
+    16%,
+    56%,
+    100% {
+        transform: rotate(28deg);
+    }
+
+    20%,
+    36% {
+        transform: rotate(14deg);
+    }
+
+    40%,
+    52% {
+        transform: rotate(34deg);
+    }
 }
 
 .main-menu-buttons {

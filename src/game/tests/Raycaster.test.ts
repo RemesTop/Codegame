@@ -30,6 +30,7 @@ function createMockLevel(
         rampRightGids?: number[];
         ceilingRampLeftGids?: number[];
         ceilingRampRightGids?: number[];
+        oneWayGids?: number[];
         dangerGids?: number[];
         tileSize?: number;
     }
@@ -68,6 +69,7 @@ function createMockLevel(
         rampRightGids: new Set(options?.rampRightGids ?? [3]),
         ceilingRampLeftGids: new Set(options?.ceilingRampLeftGids ?? [4]),
         ceilingRampRightGids: new Set(options?.ceilingRampRightGids ?? [5]),
+        oneWayGids: new Set(options?.oneWayGids ?? [7]),
         dangerGids: new Set(options?.dangerGids ?? [6]),
         spawn: { x: 0, y: 0 },
         goal: null,
@@ -379,5 +381,29 @@ describe('castRay & Raycaster.detect', () => {
         expect(raycaster.detect(16, 16, level, [], 0, 'any')).toBe(25);
         // Danger tile blocks line-of-sight to the ground tile behind it
         expect(raycaster.detect(16, 16, level, [], 0, 'ground')).toBeUndefined();
+    });
+
+    test('detects one-way platform tiles as "platform", "ground", and "any"', () => {
+        // One-way platform tile (gid=7) at col 3, solid wall (gid=1) behind it at col 4
+        const level = createMockLevel([
+            [0, 0, 0, 7, 1],
+        ]);
+        const { scene } = createMockScene();
+        const raycaster = new Raycaster(scene);
+
+        // Origin at (16, 16) -> platform starts at x=96 -> 80px = 2.5 tiles = 25 units
+        expect(raycaster.detect(16, 16, level, [], 0, 'platform')).toBe(25);
+        expect(raycaster.detect(16, 16, level, [], 0, 'ground')).toBe(25);
+        expect(raycaster.detect(16, 16, level, [], 0, 'any')).toBe(25);
+        expect(raycaster.detect(16, 16, level, [], 0, 'danger')).toBeUndefined();
+        expect(raycaster.detect(16, 16, level, [], 0, 'platform', 25)).toBe(true);
+        expect(raycaster.detect(16, 16, level, [], 0, 'platform', 20)).toBe(false);
+
+        // Solid tile in front does not match "platform"
+        const solidInFront = createMockLevel([
+            [0, 0, 1, 7, 0],
+        ]);
+        expect(raycaster.detect(16, 16, solidInFront, [], 0, 'platform')).toBeUndefined();
+        expect(raycaster.detect(16, 16, solidInFront, [], 0, 'ground')).toBe(15);
     });
 });

@@ -14,6 +14,7 @@ import level4Data from './Level-4.json';
  * - 'ceiling-ramp-right': 45-degree upside-down ceiling corner facing right (solid top-left, '/' underside).
  * - 'danger': Full 64x64 hazardous tile that kills the player on contact.
  * - 'brittle': Full 64x64 tile replaced at load time by a brittle block that fades out after being stepped on.
+ * - 'one-way': Jump-through platform tile (passable from below and the sides; solid on top when falling from above).
  */
 export type TileShape =
     | 'solid'
@@ -23,7 +24,8 @@ export type TileShape =
     | 'ceiling-ramp-left'
     | 'ceiling-ramp-right'
     | 'danger'
-    | 'brittle';
+    | 'brittle'
+    | 'one-way';
 
 export interface TilesetConfig {
     /** Tileset name matching the embedded tileset name in Tiled JSON. */
@@ -167,6 +169,10 @@ export const TILESETS: Record<string, TilesetConfig> = {
             22: 'ramp-left',
             30: 'ceiling-ramp-left',
             31: 'ceiling-ramp-right',
+            36: 'one-way',
+            37: 'one-way',
+            38: 'one-way',
+            39: 'one-way',
             43: 'brittle',
             44: 'danger',
         },
