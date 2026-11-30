@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { LoadedLevel } from './LevelLoader';
 
-export type DetectTargetType = 'any' | 'ground' | 'platform' | 'goal' | 'danger' | 'key' | 'door' | string;
+export type DetectTargetType = 'any' | 'ground' | 'platform' | 'glass' | 'goal' | 'danger' | 'key' | 'door' | string;
 
 /** Number of player-facing coordinate and distance units per tile (1 tile = 10 units). */
 export const UNITS_PER_TILE = 10;
@@ -362,6 +362,18 @@ export function castRay(
                             tileBottom
                         );
                         hitType = 'platform';
+                    } else if (level.glassGids?.has(tile.index) && tile.visible !== false) {
+                        t = rayIntersectAABB(
+                            originX,
+                            originY,
+                            dx,
+                            dy,
+                            tileLeft,
+                            tileTop,
+                            tileRight,
+                            tileBottom
+                        );
+                        hitType = 'glass';
                     } else if (level.dangerGids?.has(tile.index)) {
                         t = rayIntersectAABB(
                             originX,
@@ -508,7 +520,8 @@ export class Raycaster {
             const matchesType =
                 normalizedType === 'any' ||
                 hit.type === normalizedType ||
-                (normalizedType === 'ground' && hit.type === 'platform');
+                (normalizedType === 'ground' && (hit.type === 'platform' || hit.type === 'glass')) ||
+                (normalizedType === 'platform' && hit.type === 'glass');
 
             if (!matchesType) {
                 return hasDistanceLimit ? false : undefined;

@@ -17,12 +17,18 @@ interface ActiveCeilingHit {
  *    and post-ceiling solid/door/platform separation so the player can never be
  *    pushed through floors, platforms, or closed doors.
  */
+export interface GlassPlatformCallbacks {
+    onGlassContact?: (tiles: Phaser.Tilemaps.Tile[], playerCenterX: number) => void;
+    onJumpOff?: () => void;
+}
+
 export class TilemapCollider {
     private scene: Phaser.Scene;
     private sprite: Phaser.Physics.Arcade.Sprite;
     private level: LoadedLevel;
     private solidGidSet: Set<number>;
     private getBlockingObjects?: () => Phaser.GameObjects.GameObject[];
+    private glassCallbacks?: GlassPlatformCallbacks;
     private wasOnGround: boolean = false;
     private attached: boolean = false;
 
@@ -30,13 +36,15 @@ export class TilemapCollider {
         scene: Phaser.Scene,
         sprite: Phaser.Physics.Arcade.Sprite,
         level: LoadedLevel,
-        getBlockingObjects?: () => Phaser.GameObjects.GameObject[]
+        getBlockingObjects?: () => Phaser.GameObjects.GameObject[],
+        glassCallbacks?: GlassPlatformCallbacks
     ) {
         this.scene = scene;
         this.sprite = sprite;
         this.level = level;
         this.solidGidSet = new Set(level.solidGids ?? []);
         this.getBlockingObjects = getBlockingObjects;
+        this.glassCallbacks = glassCallbacks;
         this.attach();
     }
 
@@ -355,21 +363,29 @@ export class TilemapCollider {
     }
 
     /**
-     * Resolves jump-through (one-way) platform tiles:
+     * Resolves jump-through (one-way) and breakable glass platform tiles:
      * - Passable from below (velocity.y < 0) and from the sides (prevBottom > tileTop + tolerance).
      * - Lands cleanly on top when falling downward (velocity.y >= 0) from above.
+     * - Shattered glass tiles (tile.visible === false) are ignored.
      */
     private resolveOneWayPlatforms(
         body: Phaser.Physics.Arcade.Body,
         prevBottom: number
     ): void {
         const oneWayGids = this.level.oneWayGids;
-        if (!oneWayGids || oneWayGids.size === 0) {
+        const glassGids = this.level.glassGids;
+        const hasOneWay = (oneWayGids?.size ?? 0) > 0;
+        const hasGlass = (glassGids?.size ?? 0) > 0;
+        if (!hasOneWay && !hasGlass) {
             return;
         }
 
-        // Only land on one-way platforms when moving downward or resting on top
+        // Only land on platforms when moving downward or resting on top.
+        // Moving upward (jumping off) immediately shatters any cracking glass underfoot.
         if (body.velocity.y < 0) {
+            if (hasGlass) {
+                this.glassCallbacks?.onJumpOff?.();
+            }
             return;
         }
 
@@ -379,6 +395,7 @@ export class TilemapCollider {
         const queryHeight = Math.max(body.height + 2, queryBottom - queryTop);
 
         let bestPlatformY: number | null = null;
+        const matchedGlassTiles: Phaser.Tilemaps.Tile[] = [];
 
         for (const layer of this.level.collidingLayers) {
             const tiles = layer.getTilesWithinWorldXY(
@@ -390,7 +407,10 @@ export class TilemapCollider {
             );
 
             for (const tile of tiles) {
-                if (!oneWayGids.has(tile.index)) {
+                const isOneWay = hasOneWay && oneWayGids.has(tile.index);
+                const isGlass =
+                    hasGlass && glassGids.has(tile.index) && tile.visible !== false;
+                if (!isOneWay && !isGlass) {
                     continue;
                 }
 
@@ -410,8 +430,15 @@ export class TilemapCollider {
 
                 // Must have started at or above the top surface and now reached or crossed it
                 if (prevBottom <= tileTop + tolerance && body.bottom >= tileTop) {
-                    bestPlatformY =
-                        bestPlatformY === null ? tileTop : Math.min(bestPlatformY, tileTop);
+                    if (bestPlatformY === null || tileTop < bestPlatformY) {
+                        bestPlatformY = tileTop;
+                        matchedGlassTiles.length = 0;
+                        if (isGlass) {
+                            matchedGlassTiles.push(tile);
+                        }
+                    } else if (tileTop === bestPlatformY && isGlass) {
+                        matchedGlassTiles.push(tile);
+                    }
                 }
             }
         }
@@ -426,6 +453,13 @@ export class TilemapCollider {
             body.blocked.none = false;
             body.touching.down = true;
             body.touching.none = false;
+        }
+
+        if (hasGlass) {
+            this.glassCallbacks?.onGlassContact?.(
+                matchedGlassTiles,
+                body.position.x + body.width / 2
+            );
         }
     }
 

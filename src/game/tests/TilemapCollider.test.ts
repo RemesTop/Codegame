@@ -15,6 +15,7 @@ vi.mock('phaser', () => ({
 }));
 
 import { TilemapCollider } from '../TilemapCollider';
+import { GlassPlatformManager } from '../GlassPlatformManager';
 import type { LoadedLevel } from '../LevelLoader';
 
 interface TestTileSpec {
@@ -260,5 +261,128 @@ describe('TilemapCollider one-way platforms', () => {
         expect(body.velocity.x).toBe(120);
         expect(body.blocked.down).toBe(true);
         expect(body.touching.down).toBe(true);
+    });
+
+    test('glass platform cracks on landing, shatters after 500ms, and restores on reset', () => {
+        const glassTile = {
+            index: 40,
+            x: 10,
+            y: 8,
+            visible: true,
+            getLeft: () => 640,
+            getRight: () => 704,
+            getTop: () => 512,
+            getBottom: () => 576,
+        };
+        const layer = {
+            getTilesWithinWorldXY: vi.fn(() => [glassTile]),
+            getTileAt: vi.fn(() => glassTile),
+            forEachTile: vi.fn((cb: (t: typeof glassTile) => void) => cb(glassTile)),
+        };
+        const level = {
+            solidGids: [1],
+            collidingLayers: [layer],
+            rampLeftGids: new Set<number>(),
+            rampRightGids: new Set<number>(),
+            ceilingRampLeftGids: new Set<number>(),
+            ceilingRampRightGids: new Set<number>(),
+            oneWayGids: new Set([37, 38, 39]),
+            glassGids: new Set([40]),
+        } as unknown as LoadedLevel;
+
+        const stepHandlers: Array<() => void> = [];
+        const scene = {
+            physics: {
+                world: {
+                    on: vi.fn((_ev: string, fn: () => void, ctx: unknown) => {
+                        stepHandlers.push(fn.bind(ctx));
+                    }),
+                    off: vi.fn(),
+                    collide: vi.fn(),
+                },
+            },
+        };
+        const body = {
+            enable: true,
+            width: 62,
+            height: 112,
+            prev: { x: 641, y: 394 },
+            position: { x: 641, y: 406 },
+            velocity: { x: 0, y: 300 },
+            blocked: { none: true, up: false, down: false, left: false, right: false },
+            touching: { none: true, up: false, down: false, left: false, right: false },
+            get right() { return this.position.x + this.width; },
+            get bottom() { return this.position.y + this.height; },
+            deltaX() { return this.position.x - this.prev.x; },
+            deltaY() { return this.position.y - this.prev.y; },
+            updateCenter: vi.fn(),
+        };
+
+        const glass = new GlassPlatformManager(scene as never, level, 500);
+        new TilemapCollider(scene as never, { body } as never, level, undefined, {
+            onGlassContact: (tiles, cx) => glass.notifySteppedOn(tiles, cx),
+            onJumpOff: () => glass.notifyJumpOff(),
+        });
+
+        // Land on intact glass -> snaps to top and starts cracking
+        stepHandlers.forEach((h) => h());
+        expect(body.position.y).toBe(400);
+        expect(glass.getStatus(glassTile as never)).toBe('cracking');
+        expect(glassTile.visible).toBe(true);
+
+        // After 500ms -> shatters and hides tile
+        glass.update(500, true, false);
+        expect(glass.getStatus(glassTile as never)).toBe('broken');
+        expect(glassTile.visible).toBe(false);
+
+        // Broken glass no longer supports player
+        body.prev.y = 394;
+        body.position.y = 406;
+        body.velocity.y = 300;
+        body.blocked.down = false;
+        stepHandlers.forEach((h) => h());
+        expect(body.position.y).toBe(406);
+        expect(body.blocked.down).toBe(false);
+
+        // Reset restores intact glass
+        glass.reset();
+        expect(glass.getStatus(glassTile as never)).toBe('intact');
+        expect(glassTile.visible).toBe(true);
+    });
+
+    test('jumping off a cracking glass platform shatters it immediately', () => {
+        const glassTile = {
+            index: 40,
+            x: 10,
+            y: 8,
+            visible: true,
+            getLeft: () => 640,
+            getRight: () => 704,
+            getTop: () => 512,
+            getBottom: () => 576,
+        };
+        const layer = {
+            getTilesWithinWorldXY: vi.fn(() => [glassTile]),
+            getTileAt: vi.fn(() => glassTile),
+            forEachTile: vi.fn((cb: (t: typeof glassTile) => void) => cb(glassTile)),
+        };
+        const level = {
+            solidGids: [1],
+            collidingLayers: [layer],
+            rampLeftGids: new Set<number>(),
+            rampRightGids: new Set<number>(),
+            ceilingRampLeftGids: new Set<number>(),
+            ceilingRampRightGids: new Set<number>(),
+            oneWayGids: new Set<number>(),
+            glassGids: new Set([40]),
+        } as unknown as LoadedLevel;
+
+        const glass = new GlassPlatformManager({} as never, level, 500);
+        glass.notifySteppedOn([glassTile as never], 672);
+        expect(glass.getStatus(glassTile as never)).toBe('cracking');
+
+        glass.notifyJumpOff();
+        expect(glass.getStatus(glassTile as never)).toBe('broken');
+        expect(glassTile.visible).toBe(false);
     });
 });
