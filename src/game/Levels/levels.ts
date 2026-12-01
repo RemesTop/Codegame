@@ -2,6 +2,9 @@ import level1Data from './Level-1.json';
 import level2Data from './Level-2.json';
 import level3Data from './Level-3.json';
 import level4Data from './Level-4.json';
+import level5Data from './Level-5.json';
+import level6Data from './Level-6.json';
+import level7Data from './Level-7.json';
 
 /**
  * Collision shape of a single tile within a 64x64 tileset.
@@ -14,6 +17,9 @@ import level4Data from './Level-4.json';
  * - 'ceiling-ramp-right': 45-degree upside-down ceiling corner facing right (solid top-left, '/' underside).
  * - 'danger': Full 64x64 hazardous tile that kills the player on contact.
  * - 'brittle': Full 64x64 tile replaced at load time by a brittle block that fades out after being stepped on.
+ * - 'one-way': Jump-through platform tile (passable from below and the sides; solid on top when falling from above).
+ * - 'glass': Breakable jump-through glass platform (cracks when stepped on, shatters after ~500ms or immediately on jump-off).
+ * - 'jump-pad': Mechanical spring pad that launches the player upward ~5 tiles on contact.
  */
 export type TileShape =
     | 'solid'
@@ -23,7 +29,10 @@ export type TileShape =
     | 'ceiling-ramp-left'
     | 'ceiling-ramp-right'
     | 'danger'
-    | 'brittle';
+    | 'brittle'
+    | 'one-way'
+    | 'glass'
+    | 'jump-pad';
 
 export interface TilesetConfig {
     /** Tileset name matching the embedded tileset name in Tiled JSON. */
@@ -149,6 +158,39 @@ function update() {
 }
 `;
 
+const LEVEL_5_STARTER_CODE = `// Level 5
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
+const LEVEL_6_STARTER_CODE = `// Level 6
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
+const LEVEL_7_STARTER_CODE = `// Level 7
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
 /**
  * Registry of all 64x64 tilesets available to levels.
  * Add new tilesets here when expanding the game with additional tile art.
@@ -167,6 +209,11 @@ export const TILESETS: Record<string, TilesetConfig> = {
             22: 'ramp-left',
             30: 'ceiling-ramp-left',
             31: 'ceiling-ramp-right',
+            36: 'one-way',
+            37: 'one-way',
+            38: 'one-way',
+            39: 'glass',
+            40: 'jump-pad',
             43: 'brittle',
             44: 'danger',
         },
@@ -217,6 +264,36 @@ export const LEVELS: LevelDefinition[] = [
             y: 1312,
         },
         starterCode: LEVEL_4_STARTER_CODE,
+    },
+    {
+        id: 5,
+        name: 'Level 5',
+        mapData: level5Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 288,
+        },
+        starterCode: LEVEL_5_STARTER_CODE,
+    },
+    {
+        id: 6,
+        name: 'Level 6',
+        mapData: level6Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 288,
+        },
+        starterCode: LEVEL_6_STARTER_CODE,
+    },
+    {
+        id: 7,
+        name: 'Level 7',
+        mapData: level7Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 208,
+        },
+        starterCode: LEVEL_7_STARTER_CODE,
     },
 ];
 

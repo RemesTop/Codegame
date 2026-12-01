@@ -38,6 +38,9 @@ export interface LoadedLevel {
     rampRightGids: Set<number>;
     ceilingRampLeftGids: Set<number>;
     ceilingRampRightGids: Set<number>;
+    oneWayGids: Set<number>;
+    glassGids: Set<number>;
+    jumpPadGids: Set<number>;
     dangerGids: Set<number>;
     spawn: { x: number; y: number };
     goal: GoalRegion | null;
@@ -214,6 +217,9 @@ export class LevelLoader {
         const rampRightGids = new Set<number>();
         const ceilingRampLeftGids = new Set<number>();
         const ceilingRampRightGids = new Set<number>();
+        const oneWayGids = new Set<number>();
+        const glassGids = new Set<number>();
+        const jumpPadGids = new Set<number>();
         const dangerGids = new Set<number>();
 
         for (const mapTileset of map.tilesets) {
@@ -250,6 +256,12 @@ export class LevelLoader {
                     ceilingRampLeftGids.add(gid);
                 } else if (shape === 'ceiling-ramp-right') {
                     ceilingRampRightGids.add(gid);
+                } else if (shape === 'one-way') {
+                    oneWayGids.add(gid);
+                } else if (shape === 'glass') {
+                    glassGids.add(gid);
+                } else if (shape === 'jump-pad') {
+                    jumpPadGids.add(gid);
                 } else if (shape === 'danger') {
                     dangerGids.add(gid);
                 }
@@ -317,6 +329,9 @@ export class LevelLoader {
             rampRightGids,
             ceilingRampLeftGids,
             ceilingRampRightGids,
+            oneWayGids,
+            glassGids,
+            jumpPadGids,
             dangerGids,
             spawn,
             goal,

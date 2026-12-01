@@ -28,6 +28,12 @@ let api: {
   moveRight: ReturnType<typeof vi.fn>;
   moveLeft: ReturnType<typeof vi.fn>;
   stop: ReturnType<typeof vi.fn>;
+  jump: ReturnType<typeof vi.fn>;
+  detect: ReturnType<typeof vi.fn>;
+  hasKey: ReturnType<typeof vi.fn>;
+  getPosition: ReturnType<typeof vi.fn>;
+  getSpeed: ReturnType<typeof vi.fn>;
+  isTouching: ReturnType<typeof vi.fn>;
   track: ReturnType<typeof vi.fn>;
 };
 let testRunner: CodeRunner;
@@ -63,6 +69,12 @@ beforeEach(() => {
     moveRight: vi.fn(),
     moveLeft: vi.fn(),
     stop: vi.fn(),
+    jump: vi.fn(),
+    detect: vi.fn(),
+    hasKey: vi.fn(() => false),
+    getPosition: vi.fn(() => ({ x: 0, y: 0 })),
+    getSpeed: vi.fn(() => ({ x: 0, y: 0 })),
+    isTouching: vi.fn(() => false),
     track: vi.fn(),
   };
 
