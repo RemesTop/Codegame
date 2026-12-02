@@ -198,8 +198,21 @@ export class LevelLoader {
      * collision flags, configures world/camera bounds, and returns the LoadedLevel handle.
      */
     static load(scene: Phaser.Scene, levelId: number): LoadedLevel {
-        const definition = getLevelDefinition(levelId);
-        const cacheKey = `level-map-${definition.id}`;
+        return LevelLoader.loadDefinition(
+            scene,
+            getLevelDefinition(levelId),
+            `level-map-${levelId}`
+        );
+    }
+
+    /**
+     * Loads an arbitrary LevelDefinition (used by both main levels and mini instruction demos).
+     */
+    static loadDefinition(
+        scene: Phaser.Scene,
+        definition: LevelDefinition,
+        cacheKey: string = `level-map-${definition.id}`
+    ): LoadedLevel {
 
         if (scene.cache.tilemap.exists(cacheKey)) {
             scene.cache.tilemap.remove(cacheKey);

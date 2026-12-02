@@ -67,7 +67,8 @@ Whenever you add a new command for the player (e.g. `jump()`, `canSeeEnemy()`, o
 - Prefer simple easy to read code over optimizing where it's not necessary.
 - **Component Responsibilities:**
   - `src/App.tsx`: Main layout (`#app`), EventBus listeners, run timer (`M:SS.HH`), hover `(x, y)` + tile-type chips, Level Complete / Pause / Reset modals, in-editor Instructions (`?`) toggle, and URL-synced page switching.
-  - `src/MainMenu.tsx` & `src/Instructions.tsx`: Main menu and top-level Instructions page (30-second mental model: Look / Write / Run, lifecycle timeline, one example, and a collapsed full reference).
+  - `src/MainMenu.tsx` & `src/Instructions.tsx`: Main menu and top-level Instructions page (5-slide live Phaser gameplay walkthrough + collapsed full command reference).
+  - `src/InstructionSlides.tsx` & `src/game/scenes/InstructionDemoScene.ts`: Interactive Prev/Next slide walkthrough mounting a real looping Phaser 4 demo scene (`Player`, `TilemapCollider`, `Raycaster`, `GlassPlatformManager`, `JumpPadManager`, `GameHUD`, `ParallaxBackground`) with smooth reset delays.
   - `src/LevelInstructions.tsx`: In-editor per-level Instructions panel (Levels 1–10) with a dropdown to review the current or any previous level. Each entry has a subtle `flavor` line, 1–3 `newThings` (`code` for typeable commands, `label` for mechanics), an optional `visual`, a collapsed `example`, one-at-a-time `hints`, and `stillUseful` reminders. Keep the tone understated and always say "the robot", never "your robot".
   - `src/InstructionVisuals.tsx`: Shared instruction visuals (`CodeExample`, `LifecycleTimeline`, `AngleCompass`, `LookVsFeel`) used by both instruction surfaces.
   - `src/LevelSelect.tsx`: Level select page rendering clickable cards for all entries in `LEVELS` (currently Levels 1–10).
