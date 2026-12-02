@@ -36,6 +36,13 @@ export function Instructions({ onBack }: InstructionsProps) {
                                     finishes.
                                 </li>
                                 <li>
+                                    Optionally add <code>signal()</code> and press{' '}
+                                    <strong>Spacebar</strong> while running to
+                                    interrupt other code, stun the robot for 0.5s,
+                                    and run <code>signal()</code> on demand (1s
+                                    cooldown).
+                                </li>
+                                <li>
                                     Use <code>sleep(ms)</code> to pause your script
                                     without writing <code>async/await</code>.
                                 </li>

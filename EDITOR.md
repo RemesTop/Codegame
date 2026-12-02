@@ -51,6 +51,33 @@ function update() {
 }
 ```
 
+### The `signal()` function (optional)
+If you write a `signal()` function, you can trigger it on demand while your code is running by pressing **Spacebar** (when the code editor is not focused).
+
+When you press Spacebar:
+* Any currently running `start()` or `update()` execution (including an active `sleep()`) is stopped immediately.
+* The robot twitches with a brief light flash and is **stunned for 0.5 seconds**. While stunned, movement is stopped temporarily and code execution waits, just like `sleep(500)`.
+* After the 0.5-second stun finishes, your `signal()` function runs (and can use `sleep()` and any robot commands).
+* Once `signal()` finishes, normal `update()` ticks resume and `signal()` has a **1-second cooldown** before it can be triggered again.
+
+```javascript
+let direction = "right";
+track(direction);
+
+function update() {
+  if (direction === "right") {
+    moveRight();
+  } else {
+    moveLeft();
+  }
+}
+
+// Press Spacebar to reverse direction (after a 0.5s stun)
+function signal() {
+  direction = direction === "right" ? "left" : "right";
+}
+```
+
 ---
 
 ## 3. Available Player character Commands

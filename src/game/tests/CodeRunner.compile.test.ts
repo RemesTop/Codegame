@@ -63,10 +63,26 @@ test('compilePlayerCode should return start and update functions', () => {
   expect(result.update).toBeTypeOf('function');
 });
 
-test('compilePlayerCode should reject scripts without start() or update()', () => {
+test('compilePlayerCode should reject scripts without start(), update(), or signal()', () => {
   expect(() =>
     compilePlayerCode('const value = 42;', api, sleepfn),
-  ).toThrow('No update() or start() function found');
+  ).toThrow('No update(), start(), or signal() function found');
+});
+
+test('compilePlayerCode should return signal() and allow signal-only scripts', () => {
+  const result = compilePlayerCode(
+    `
+      function signal() {
+        jump();
+      }
+    `,
+    api,
+    sleepfn,
+  );
+
+  expect(result.start).toBeNull();
+  expect(result.update).toBeNull();
+  expect(result.signal).toBeTypeOf('function');
 });
 
 test('compilePlayerCode should reject undeclared assignments in strict mode', async () => {

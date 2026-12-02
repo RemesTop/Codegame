@@ -175,6 +175,10 @@ function App() {
     // Send code execution request to the Phaser scene
     const handleRun = () => {
         if (isPaused) return;
+        // Release focus from the Run/Stop button so pressing Spacebar triggers signal() instead of Stop
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
         setErrorMessage(null);
         setIsLevelComplete(false);
         setIsPaused(false);

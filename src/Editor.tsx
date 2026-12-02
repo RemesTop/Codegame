@@ -197,6 +197,25 @@ declare function sleep(ms: number): Promise<void>;
                                     };
                                 }
 
+                                if (word.word === "signal") {
+                                    return {
+                                        range: new window.monaco.Range(
+                                            position.lineNumber,
+                                            word.startColumn,
+                                            position.lineNumber,
+                                            word.endColumn,
+                                        ),
+                                        contents: [
+                                            {
+                                                value: "**function signal()** *(optional)*",
+                                            },
+                                            {
+                                                value: "Optional on-demand function triggered when you press **Spacebar**. Interrupts other running code, stuns the robot for **0.5 seconds** (pausing movement and code execution), then runs your `signal()` code. Has a **1 second** cooldown after finishing.",
+                                            },
+                                        ],
+                                    };
+                                }
+
                                 return null;
                             },
                         },
@@ -247,6 +266,20 @@ declare function sleep(ms: number): Promise<void>;
                                                     .InsertAsSnippet,
                                             documentation:
                                                 "Main game loop function that runs repeatedly every 100 milliseconds.",
+                                            range,
+                                        },
+                                        {
+                                            label: "function signal",
+                                            kind: window.monaco.languages
+                                                .CompletionItemKind.Snippet,
+                                            insertText:
+                                                "function signal() {\n\t$0\n}",
+                                            insertTextRules:
+                                                window.monaco.languages
+                                                    .CompletionItemInsertTextRule
+                                                    .InsertAsSnippet,
+                                            documentation:
+                                                "Optional on-demand function triggered by Spacebar. Interrupts code, stuns the robot for 0.5s, then runs signal() (1s cooldown).",
                                             range,
                                         },
                                     ],

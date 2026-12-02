@@ -32,6 +32,19 @@ test('injectLoopProtection should throw for an infinite while loop', () => {
   );
 });
 
+test('injectLoopProtection should reset loop counter inside signal()', () => {
+  const result = injectLoopProtection(`
+    function signal() {
+      for (let i = 0; i < 6000; i++) {}
+    }
+  `);
+  const createSignal = new Function(`${result}\nreturn signal;`);
+  const signal = createSignal();
+
+  expect(() => signal()).not.toThrow();
+  expect(() => signal()).not.toThrow();
+});
+
 test('injectLoopProtection should leave code without loops unchanged', () => {
   const rawCode = `
     function start() {

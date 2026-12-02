@@ -148,6 +148,11 @@ function start() {
 function update() {
 
 }
+
+// Force to run this when you press Spacebar
+function signal() {
+
+}
 `;
 
 const LEVEL_4_STARTER_CODE = `// Level 4
@@ -157,6 +162,11 @@ function start() {
 }
 
 function update() {
+
+}
+
+// Force to run this when you press Spacebar
+function signal() {
 
 }
 `;
@@ -170,6 +180,11 @@ function start() {
 function update() {
 
 }
+
+// Force to run this when you press Spacebar
+function signal() {
+
+}
 `;
 
 const LEVEL_6_STARTER_CODE = `// Level 6
@@ -179,6 +194,11 @@ function start() {
 }
 
 function update() {
+
+}
+
+// Force to run this when you press Spacebar
+function signal() {
 
 }
 `;
@@ -192,7 +212,13 @@ function start() {
 function update() {
 
 }
+
+// Force to run this when you press Spacebar
+function signal() {
+
+}
 `;
+
 const LEVEL_8_STARTER_CODE = `// Level 8
 
 function start() {
@@ -202,7 +228,13 @@ function start() {
 function update() {
 
 }
+
+// Force to run this when you press Spacebar
+function signal() {
+
+}
 `;
+
 const LEVEL_9_STARTER_CODE = `// Level 9
 
 function start() {
@@ -212,7 +244,13 @@ function start() {
 function update() {
 
 }
+
+// Force to run this when you press Spacebar
+function signal() {
+
+}
 `;
+
 const LEVEL_10_STARTER_CODE = `// Level 10
 
 function start() {
@@ -220,6 +258,11 @@ function start() {
 }
 
 function update() {
+
+}
+
+// Force to run this when you press Spacebar
+function signal() {
 
 }
 `;
