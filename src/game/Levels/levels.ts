@@ -5,6 +5,9 @@ import level4Data from './Level-4.json';
 import level5Data from './Level-5.json';
 import level6Data from './Level-6.json';
 import level7Data from './Level-7.json';
+import level8Data from './Level-8.json';
+import level9Data from './Level-9.json';
+import level10Data from './Level-10.json';
 
 /**
  * Collision shape of a single tile within a 64x64 tileset.
@@ -190,6 +193,36 @@ function update() {
 
 }
 `;
+const LEVEL_8_STARTER_CODE = `// Level 8
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+const LEVEL_9_STARTER_CODE = `// Level 9
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+const LEVEL_10_STARTER_CODE = `// Level 10
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
 
 /**
  * Registry of all 64x64 tilesets available to levels.
@@ -294,6 +327,36 @@ export const LEVELS: LevelDefinition[] = [
             y: 208,
         },
         starterCode: LEVEL_7_STARTER_CODE,
+    },
+    {
+        id: 8,
+        name: 'Level 8',
+        mapData: level8Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 208,
+        },
+        starterCode: LEVEL_8_STARTER_CODE,
+    },
+    {
+        id: 9,
+        name: 'Level 9',
+        mapData: level9Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 208,
+        },
+        starterCode: LEVEL_9_STARTER_CODE,
+    },
+    {
+        id: 10,
+        name: 'Level 10',
+        mapData: level10Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 208,
+        },
+        starterCode: LEVEL_10_STARTER_CODE,
     },
 ];
 
