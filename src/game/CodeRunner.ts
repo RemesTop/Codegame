@@ -16,6 +16,7 @@ export interface RobotAPI {
 export interface CompiledScript {
     start: (() => Promise<void> | void) | null;
     update: (() => Promise<void> | void) | null;
+    signal: (() => Promise<void> | void) | null;
 }
 
 /**
@@ -221,323 +222,59 @@ export function injectLoopProtection(code: string): string {
         while (i < n) {
             const ch = source[i];
 
-                // 1. Strings (single and double quotes)
-                if (ch === '"' || ch === "'") {
-                    const quote = ch;
-                    output += quote;
-                    i++;
-                    while (i < n && source[i] !== quote) {
-                        if (source[i] === '\\') {
-                            output += source[i++];
-                        }
-                        if (i < n) output += source[i++];
-                    }
-                    if (i < n) output += source[i++];
-                    lastToken = 'literal';
-                    continue;
-                }
-
-                // 1b. Template literals (recursively transform ${...} interpolations)
-                if (ch === '`') {
-                    output += '`';
-                    i++;
-                    while (i < n && source[i] !== '`') {
-                        if (source[i] === '\\') {
-                            output += source[i++];
-                            if (i < n) output += source[i++];
-                        } else if (source[i] === '$' && source[i + 1] === '{') {
-                            output += '${';
-                            const closeBrace = findMatchingBrace(i + 1);
-                            output += transformLoops(source.slice(i + 2, closeBrace));
-                            output += '}';
-                            i = closeBrace + 1;
-                        } else {
-                            output += source[i++];
-                        }
-                    }
-                    if (i < n) output += source[i++];
-                    lastToken = 'literal';
-                    continue;
-                }
-
-                // 2. Line comment
-                if (ch === '/' && source[i + 1] === '/') {
-                    while (i < n && source[i] !== '\n') {
-                        output += source[i++];
-                    }
-                    continue;
-                }
-
-                // 3. Block comment
-                if (ch === '/' && source[i + 1] === '*') {
-                    output += '/*';
-                    i += 2;
-                    while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
-                        output += source[i++];
-                    }
-                    if (i < n) {
-                        output += '*/';
-                        i += 2;
-                    }
-                    continue;
-                }
-
-                // 3b. Regex literal
-                if (ch === '/' && canStartRegex(lastToken)) {
-                    output += '/';
-                    i++;
-                    let inCharClass = false;
-                    while (i < n) {
-                        const rch = source[i];
-                        if (rch === '\\') {
-                            output += source[i++];
-                            if (i < n) output += source[i++];
-                        } else if (rch === '[') {
-                            inCharClass = true;
-                            output += source[i++];
-                        } else if (rch === ']') {
-                            inCharClass = false;
-                            output += source[i++];
-                        } else if (rch === '/' && !inCharClass) {
-                            output += source[i++];
-                            while (i < n && /[a-z]/i.test(source[i])) {
-                                output += source[i++];
-                            }
-                            break;
-                        } else if (rch === '\n') {
-                            break;
-                        } else {
-                            output += source[i++];
-                        }
-                    }
-                    lastToken = 'literal';
-                    continue;
-                }
-
-                // 4. do ... while loops
-                if (matchesKeyword(i, 'do')) {
-                    loopCount++;
-                    doWhileDepth++;
-                    output += 'do';
-                    i += 2;
-
-                    const afterDo = skipSpaceAndComments(i);
-                    output += source.slice(i, afterDo);
-                    i = afterDo;
-
-                    if (source[i] === '{') {
-                        output += `{ ${guard}`;
-                        i++;
-                    } else {
-                        const stmtEnd = findStatementEnd(i);
-                        const stmt = source.slice(i, stmtEnd);
-                        output += `{ ${guard}${transformLoops(stmt)} }`;
-                        i = stmtEnd;
-                    }
-                    continue;
-                }
-
-                // 5. while or for loops
-                if (matchesKeyword(i, 'while') || matchesKeyword(i, 'for')) {
-                    const isWhile = matchesKeyword(i, 'while');
-                    const word = isWhile ? 'while' : 'for';
-
-                    if (isWhile && doWhileDepth > 0) {
-                        doWhileDepth--;
-                        output += 'while';
-                        i += 5;
-                        continue;
-                    }
-
-                    loopCount++;
-                    output += word;
-                    i += word.length;
-
-                    const openParen = source.indexOf('(', i);
-                    if (openParen === -1) {
-                        continue;
-                    }
-
-                    output += source.slice(i, openParen + 1);
-                    const closeParen = findMatchingParen(openParen);
-                    output += source.slice(openParen + 1, closeParen + 1);
-                    i = closeParen + 1;
-
-                    const afterParen = skipSpaceAndComments(i);
-                    output += source.slice(i, afterParen);
-                    i = afterParen;
-
-                    if (source[i] === '{') {
-                        output += `{ ${guard}`;
-                        i++;
-                    } else if (source[i] === ';') {
-                        output += `{ ${guard}}`;
-                        i++;
-                    } else {
-                        const stmtEnd = findStatementEnd(i);
-                        const stmt = source.slice(i, stmtEnd);
-                        output += `{ ${guard}${transformLoops(stmt)} }`;
-                        i = stmtEnd;
-                    }
-                    lastToken = '}';
-                    continue;
-                }
-
-                if (isIdent(ch)) {
-                    const wordStart = i;
-                    while (i < n && isIdent(source[i])) {
-                        i++;
-                    }
-                    const word = source.slice(wordStart, i);
-                    output += word;
-                    lastToken = word;
-                    continue;
-                }
-
-                if (ch !== ' ' && ch !== '\t' && ch !== '\r' && ch !== '\n') {
-                    lastToken = ch;
-                }
-                output += ch;
-                i++;
-            }
-
-            return output;
-        }
-
-        const transformed = transformLoops(code);
-
-        if (loopCount === 0) {
-            return code;
-        }
-
-        let result = `let __loopCount = 0;\n${transformed}`;
-        result = result.replace(
-            /\b(async\s+)?function\s+(update|start)\s*\(([^)]*)\)\s*\{/g,
-            `$1function $2($3) { __loopCount = 0; `
-        );
-
-        return result;
-    }
-
-    /**
-     * Applies `transform` only to JavaScript code outside of strings and comments,
-     * while recursively transforming expressions inside template literal `${...}` blocks.
-     */
-    function mapOutsideStringsAndComments(
-        code: string,
-        transform: (segment: string) => string
-    ): string {
-        let output = '';
-        let codeBuf = '';
-        let i = 0;
-        const n = code.length;
-
-        const flush = () => {
-            if (codeBuf.length > 0) {
-                output += transform(codeBuf);
-                codeBuf = '';
-            }
-        };
-
-        const findMatchingBrace = (openPos: number): number => {
-            let depth = 1;
-            let p = openPos + 1;
-            while (p < n && depth > 0) {
-                const ch = code[p];
-                if (ch === '"' || ch === "'") {
-                    const quote = ch;
-                    p++;
-                    while (p < n && code[p] !== quote) {
-                        if (code[p] === '\\') p++;
-                        p++;
-                    }
-                    p++;
-                } else if (ch === '`') {
-                    p++;
-                    while (p < n && code[p] !== '`') {
-                        if (code[p] === '\\') {
-                            p += 2;
-                        } else if (code[p] === '$' && code[p + 1] === '{') {
-                            p = findMatchingBrace(p + 1) + 1;
-                        } else {
-                            p++;
-                        }
-                    }
-                    p++;
-                } else if (ch === '/' && code[p + 1] === '/') {
-                    p += 2;
-                    while (p < n && code[p] !== '\n') p++;
-                } else if (ch === '/' && code[p + 1] === '*') {
-                    p += 2;
-                    while (p < n && !(code[p] === '*' && code[p + 1] === '/')) p++;
-                    p += 2;
-                } else if (ch === '{') {
-                    depth++;
-                    p++;
-                } else if (ch === '}') {
-                    depth--;
-                    p++;
-                } else {
-                    p++;
-                }
-            }
-            return p - 1;
-        };
-
-        while (i < n) {
-            const ch = code[i];
-
+            // 1. Strings (single and double quotes)
             if (ch === '"' || ch === "'") {
-                flush();
                 const quote = ch;
                 output += quote;
                 i++;
-                while (i < n && code[i] !== quote) {
-                    if (code[i] === '\\') {
-                        output += code[i++];
+                while (i < n && source[i] !== quote) {
+                    if (source[i] === '\\') {
+                        output += source[i++];
                     }
-                    if (i < n) output += code[i++];
+                    if (i < n) output += source[i++];
                 }
-                if (i < n) output += code[i++];
+                if (i < n) output += source[i++];
+                lastToken = 'literal';
                 continue;
             }
 
+            // 1b. Template literals (recursively transform ${...} interpolations)
             if (ch === '`') {
-                flush();
                 output += '`';
                 i++;
-                while (i < n && code[i] !== '`') {
-                    if (code[i] === '\\') {
-                        output += code[i++];
-                        if (i < n) output += code[i++];
-                    } else if (code[i] === '$' && code[i + 1] === '{') {
+                while (i < n && source[i] !== '`') {
+                    if (source[i] === '\\') {
+                        output += source[i++];
+                        if (i < n) output += source[i++];
+                    } else if (source[i] === '$' && source[i + 1] === '{') {
                         output += '${';
                         const closeBrace = findMatchingBrace(i + 1);
-                        output += mapOutsideStringsAndComments(code.slice(i + 2, closeBrace), transform);
+                        output += transformLoops(source.slice(i + 2, closeBrace));
                         output += '}';
                         i = closeBrace + 1;
                     } else {
-                        output += code[i++];
+                        output += source[i++];
                     }
                 }
-                if (i < n) output += code[i++];
+                if (i < n) output += source[i++];
+                lastToken = 'literal';
                 continue;
             }
 
-            if (ch === '/' && code[i + 1] === '/') {
-                flush();
-                while (i < n && code[i] !== '\n') {
-                    output += code[i++];
+            // 2. Line comment
+            if (ch === '/' && source[i + 1] === '/') {
+                while (i < n && source[i] !== '\n') {
+                    output += source[i++];
                 }
                 continue;
             }
 
-            if (ch === '/' && code[i + 1] === '*') {
-                flush();
+            // 3. Block comment
+            if (ch === '/' && source[i + 1] === '*') {
                 output += '/*';
                 i += 2;
-                while (i < n && !(code[i] === '*' && code[i + 1] === '/')) {
-                    output += code[i++];
+                while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+                    output += source[i++];
                 }
                 if (i < n) {
                     output += '*/';
@@ -546,125 +283,121 @@ export function injectLoopProtection(code: string): string {
                 continue;
             }
 
-            codeBuf += ch;
-            i++;
-        }
-
-        flush();
-        return output;
-    }
-
-    /**
-     * Automatically transforms player code so they can call sleep(ms) without writing async/await.
-     * Converts function declarations and arrow helper functions to async and prefixes calls to
-     * sleep() and user-defined helper functions with await (ignoring strings and comments).
-     */
-    export function injectAsyncSleep(code: string): string {
-        // 1. Collect all declared function and arrow helper names outside strings and comments
-        const userFnNames = new Set<string>();
-        mapOutsideStringsAndComments(code, (segment) => {
-            const fnDeclRegex = /\bfunction\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/g;
-            let match: RegExpExecArray | null;
-            while ((match = fnDeclRegex.exec(segment)) !== null) {
-                userFnNames.add(match[1]);
-            }
-
-            const arrowDeclRegex =
-                /\b(?:const|let|var)\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*=>/g;
-            while ((match = arrowDeclRegex.exec(segment)) !== null) {
-                userFnNames.add(match[1]);
-            }
-            return segment;
-        });
-
-        // 2. Transform only code outside strings and comments
-        return mapOutsideStringsAndComments(code, (segment) => {
-            // Convert standard function declarations to async function
-            let transformed = segment.replace(
-                /\b(?<!async\s+)function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/g,
-                'async function $1('
-            );
-
-            // Convert arrow helper declarations to async arrows
-            transformed = transformed.replace(
-                /(\b(?:const|let|var)\s+[a-zA-Z_$][a-zA-Z0-9_$]*\s*=\s*)(?!async\b)(\([^)]*\)|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*=>/g,
-                '$1async $2 =>'
-            );
-
-            // Prefix sleep(...) calls with await
-            transformed = transformed.replace(/(?<!await\s+)\bsleep\s*\(/g, 'await sleep(');
-
-            // Prefix calls to user-defined functions with await
-            for (const fnName of userFnNames) {
-                const escapedName = fnName.replace(/\$/g, '\\$');
-                const callRegex = new RegExp(`(?<!\\b(?:function|await)\\s+)(?<!\\.)\\b${escapedName}\\s*\\(`, 'g');
-                transformed = transformed.replace(callRegex, `await ${fnName}(`);
-            }
-
-            return transformed;
-        });
-    }
-
-    /**
-     * Automatically transforms single-argument `track('myVar')` or `track(myVar)` calls
-     * into `track('myVar', () => myVar)` outside of strings and comments.
-     */
-    export function injectTrackGetters(code: string): string {
-        const trackCallAtPos = /^track\s*\(\s*(['"]?)([a-zA-Z_$][a-zA-Z0-9_$]*)\1\s*\)/;
-        let output = '';
-        let i = 0;
-        const n = code.length;
-
-        while (i < n) {
-            const ch = code[i];
-
-            if (ch === '"' || ch === "'" || ch === '`') {
-                const quote = ch;
-                output += quote;
+            // 3b. Regex literal
+            if (ch === '/' && canStartRegex(lastToken)) {
+                output += '/';
                 i++;
-                while (i < n && code[i] !== quote) {
-                    if (code[i] === '\\') {
-                        output += code[i++];
+                let inCharClass = false;
+                while (i < n) {
+                    const rch = source[i];
+                    if (rch === '\\') {
+                        output += source[i++];
+                        if (i < n) output += source[i++];
+                    } else if (rch === '[') {
+                        inCharClass = true;
+                        output += source[i++];
+                    } else if (rch === ']') {
+                        inCharClass = false;
+                        output += source[i++];
+                    } else if (rch === '/' && !inCharClass) {
+                        output += source[i++];
+                        while (i < n && /[a-z]/i.test(source[i])) {
+                            output += source[i++];
+                        }
+                        break;
+                    } else if (rch === '\n') {
+                        break;
+                    } else {
+                        output += source[i++];
                     }
-                    if (i < n) output += code[i++];
                 }
-                if (i < n) output += code[i++];
+                lastToken = 'literal';
                 continue;
             }
 
-            if (ch === '/' && code[i + 1] === '/') {
-                while (i < n && code[i] !== '\n') {
-                    output += code[i++];
-                }
-                continue;
-            }
-
-            if (ch === '/' && code[i + 1] === '*') {
-                output += '/*';
+            // 4. do ... while loops
+            if (matchesKeyword(i, 'do')) {
+                loopCount++;
+                doWhileDepth++;
+                output += 'do';
                 i += 2;
-                while (i < n && !(code[i] === '*' && code[i + 1] === '/')) {
-                    output += code[i++];
-                }
-                if (i < n) {
-                    output += '*/';
-                    i += 2;
+
+                const afterDo = skipSpaceAndComments(i);
+                output += source.slice(i, afterDo);
+                i = afterDo;
+
+                if (source[i] === '{') {
+                    output += `{ ${guard}`;
+                    i++;
+                } else {
+                    const stmtEnd = findStatementEnd(i);
+                    const stmt = source.slice(i, stmtEnd);
+                    output += `{ ${guard}${transformLoops(stmt)} }`;
+                    i = stmtEnd;
                 }
                 continue;
             }
 
-            if (
-                ch === 't' &&
-                (i === 0 || !/[a-zA-Z0-9_$]/.test(code[i - 1]))
-            ) {
-                const match = trackCallAtPos.exec(code.slice(i));
-                if (match) {
-                    const varName = match[2];
-                    output += `track('${varName}', () => ${varName})`;
-                    i += match[0].length;
+            // 5. while or for loops
+            if (matchesKeyword(i, 'while') || matchesKeyword(i, 'for')) {
+                const isWhile = matchesKeyword(i, 'while');
+                const word = isWhile ? 'while' : 'for';
+
+                if (isWhile && doWhileDepth > 0) {
+                    doWhileDepth--;
+                    output += 'while';
+                    i += 5;
                     continue;
                 }
+
+                loopCount++;
+                output += word;
+                i += word.length;
+
+                const openParen = source.indexOf('(', i);
+                if (openParen === -1) {
+                    continue;
+                }
+
+                output += source.slice(i, openParen + 1);
+                const closeParen = findMatchingParen(openParen);
+                output += source.slice(openParen + 1, closeParen + 1);
+                i = closeParen + 1;
+
+                const afterParen = skipSpaceAndComments(i);
+                output += source.slice(i, afterParen);
+                i = afterParen;
+
+                if (source[i] === '{') {
+                    output += `{ ${guard}`;
+                    i++;
+                } else if (source[i] === ';') {
+                    output += `{ ${guard}}`;
+                    i++;
+                } else {
+                    const stmtEnd = findStatementEnd(i);
+                    const stmt = source.slice(i, stmtEnd);
+                    output += `{ ${guard}${transformLoops(stmt)} }`;
+                    i = stmtEnd;
+                }
+                lastToken = '}';
+                continue;
             }
 
+            if (isIdent(ch)) {
+                const wordStart = i;
+                while (i < n && isIdent(source[i])) {
+                    i++;
+                }
+                const word = source.slice(wordStart, i);
+                output += word;
+                lastToken = word;
+                continue;
+            }
+
+            if (ch !== ' ' && ch !== '\t' && ch !== '\r' && ch !== '\n') {
+                lastToken = ch;
+            }
             output += ch;
             i++;
         }
@@ -672,127 +405,444 @@ export function injectLoopProtection(code: string): string {
         return output;
     }
 
-    /**
-     * Compiles player code inside a sandboxed factory function with shadowed globals.
-     * Extracts both `start` (optional) and `update` functions.
-     *
-     * HOW THE SANDBOX WORKS:
-     * 1. Global browser objects (window, document, fetch, eval, Function, globalThis, self)
-     *    are declared as formal parameters and passed as `undefined`.
-     * 2. An inner IIFE enforces `"use strict";` so undeclared variables (e.g. `x = 5;`)
-     *    throw a ReferenceError instead of polluting the global window object.
-     * 3. By keeping `"use strict";` inside the inner IIFE, having `eval` in the outer
-     *    parameter list is 100% valid ECMAScript and does not cause a SyntaxError.
-     */
-    export function compilePlayerCode(
-        rawCode: string,
-        api: RobotAPI,
-        sleepFn: (ms: number) => Promise<void>
-    ): CompiledScript {
-        // 1. Auto-async sleep transformation for update() and start()
-        let preparedCode = injectAsyncSleep(rawCode);
+    const transformed = transformLoops(code);
 
-        // 2. Loop counter protection with single top-level __loopCount
-        preparedCode = injectLoopProtection(preparedCode);
+    if (loopCount === 0) {
+        return code;
+    }
 
-        // 3. Track getters transformation
-        preparedCode = injectTrackGetters(preparedCode);
+    let result = `let __loopCount = 0;\n${transformed}`;
+    result = result.replace(
+        /\b(async\s+)?function\s+(update|start|signal)\s*\(([^)]*)\)\s*\{/g,
+        `$1function $2($3) { __loopCount = 0; `
+    );
 
-        // 4. Construct sandboxed function factory
-        const createPlayerScope = new Function(
-            'moveRight',
-            'moveLeft',
-            'stop',
-            'jump',
-            'detect',
-            'hasKey',
-            'getPosition',
-            'getSpeed',
-            'isTouching',
-            'track',
-            'sleep',
-            'window',
-            'document',
-            'fetch',
-            'eval',
-            'Function',
-            'globalThis',
-            'self',
-            `
+    return result;
+}
+
+/**
+ * Applies `transform` only to JavaScript code outside of strings and comments,
+ * while recursively transforming expressions inside template literal `${...}` blocks.
+ */
+function mapOutsideStringsAndComments(
+    code: string,
+    transform: (segment: string) => string
+): string {
+    let output = '';
+    let codeBuf = '';
+    let i = 0;
+    const n = code.length;
+
+    const flush = () => {
+        if (codeBuf.length > 0) {
+            output += transform(codeBuf);
+            codeBuf = '';
+        }
+    };
+
+    const findMatchingBrace = (openPos: number): number => {
+        let depth = 1;
+        let p = openPos + 1;
+        while (p < n && depth > 0) {
+            const ch = code[p];
+            if (ch === '"' || ch === "'") {
+                const quote = ch;
+                p++;
+                while (p < n && code[p] !== quote) {
+                    if (code[p] === '\\') p++;
+                    p++;
+                }
+                p++;
+            } else if (ch === '`') {
+                p++;
+                while (p < n && code[p] !== '`') {
+                    if (code[p] === '\\') {
+                        p += 2;
+                    } else if (code[p] === '$' && code[p + 1] === '{') {
+                        p = findMatchingBrace(p + 1) + 1;
+                    } else {
+                        p++;
+                    }
+                }
+                p++;
+            } else if (ch === '/' && code[p + 1] === '/') {
+                p += 2;
+                while (p < n && code[p] !== '\n') p++;
+            } else if (ch === '/' && code[p + 1] === '*') {
+                p += 2;
+                while (p < n && !(code[p] === '*' && code[p + 1] === '/')) p++;
+                p += 2;
+            } else if (ch === '{') {
+                depth++;
+                p++;
+            } else if (ch === '}') {
+                depth--;
+                p++;
+            } else {
+                p++;
+            }
+        }
+        return p - 1;
+    };
+
+    while (i < n) {
+        const ch = code[i];
+
+        if (ch === '"' || ch === "'") {
+            flush();
+            const quote = ch;
+            output += quote;
+            i++;
+            while (i < n && code[i] !== quote) {
+                if (code[i] === '\\') {
+                    output += code[i++];
+                }
+                if (i < n) output += code[i++];
+            }
+            if (i < n) output += code[i++];
+            continue;
+        }
+
+        if (ch === '`') {
+            flush();
+            output += '`';
+            i++;
+            while (i < n && code[i] !== '`') {
+                if (code[i] === '\\') {
+                    output += code[i++];
+                    if (i < n) output += code[i++];
+                } else if (code[i] === '$' && code[i + 1] === '{') {
+                    output += '${';
+                    const closeBrace = findMatchingBrace(i + 1);
+                    output += mapOutsideStringsAndComments(code.slice(i + 2, closeBrace), transform);
+                    output += '}';
+                    i = closeBrace + 1;
+                } else {
+                    output += code[i++];
+                }
+            }
+            if (i < n) output += code[i++];
+            continue;
+        }
+
+        if (ch === '/' && code[i + 1] === '/') {
+            flush();
+            while (i < n && code[i] !== '\n') {
+                output += code[i++];
+            }
+            continue;
+        }
+
+        if (ch === '/' && code[i + 1] === '*') {
+            flush();
+            output += '/*';
+            i += 2;
+            while (i < n && !(code[i] === '*' && code[i + 1] === '/')) {
+                output += code[i++];
+            }
+            if (i < n) {
+                output += '*/';
+                i += 2;
+            }
+            continue;
+        }
+
+        codeBuf += ch;
+        i++;
+    }
+
+    flush();
+    return output;
+}
+
+/**
+ * Automatically transforms player code so they can call sleep(ms) without writing async/await.
+ * Converts function declarations and arrow helper functions to async and prefixes calls to
+ * sleep() and user-defined helper functions with await (ignoring strings and comments).
+ */
+export function injectAsyncSleep(code: string): string {
+    // 1. Collect all declared function and arrow helper names outside strings and comments
+    const userFnNames = new Set<string>();
+    mapOutsideStringsAndComments(code, (segment) => {
+        const fnDeclRegex = /\bfunction\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/g;
+        let match: RegExpExecArray | null;
+        while ((match = fnDeclRegex.exec(segment)) !== null) {
+            userFnNames.add(match[1]);
+        }
+
+        const arrowDeclRegex =
+            /\b(?:const|let|var)\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*(?:async\s+)?(?:\([^)]*\)|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*=>/g;
+        while ((match = arrowDeclRegex.exec(segment)) !== null) {
+            userFnNames.add(match[1]);
+        }
+        return segment;
+    });
+
+    // 2. Transform only code outside strings and comments
+    return mapOutsideStringsAndComments(code, (segment) => {
+        // Convert standard function declarations to async function
+        let transformed = segment.replace(
+            /\b(?<!async\s+)function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/g,
+            'async function $1('
+        );
+
+        // Convert arrow helper declarations to async arrows
+        transformed = transformed.replace(
+            /(\b(?:const|let|var)\s+[a-zA-Z_$][a-zA-Z0-9_$]*\s*=\s*)(?!async\b)(\([^)]*\)|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*=>/g,
+            '$1async $2 =>'
+        );
+
+        // Prefix sleep(...) calls with await
+        transformed = transformed.replace(/(?<!await\s+)\bsleep\s*\(/g, 'await sleep(');
+
+        // Prefix calls to user-defined functions with await
+        for (const fnName of userFnNames) {
+            const escapedName = fnName.replace(/\$/g, '\\$');
+            const callRegex = new RegExp(`(?<!\\b(?:function|await)\\s+)(?<!\\.)\\b${escapedName}\\s*\\(`, 'g');
+            transformed = transformed.replace(callRegex, `await ${fnName}(`);
+        }
+
+        return transformed;
+    });
+}
+
+/**
+ * Automatically transforms single-argument `track('myVar')` or `track(myVar)` calls
+ * into `track('myVar', () => myVar)` outside of strings and comments.
+ */
+export function injectTrackGetters(code: string): string {
+    const trackCallAtPos = /^track\s*\(\s*(['"]?)([a-zA-Z_$][a-zA-Z0-9_$]*)\1\s*\)/;
+    let output = '';
+    let i = 0;
+    const n = code.length;
+
+    while (i < n) {
+        const ch = code[i];
+
+        if (ch === '"' || ch === "'" || ch === '`') {
+            const quote = ch;
+            output += quote;
+            i++;
+            while (i < n && code[i] !== quote) {
+                if (code[i] === '\\') {
+                    output += code[i++];
+                }
+                if (i < n) output += code[i++];
+            }
+            if (i < n) output += code[i++];
+            continue;
+        }
+
+        if (ch === '/' && code[i + 1] === '/') {
+            while (i < n && code[i] !== '\n') {
+                output += code[i++];
+            }
+            continue;
+        }
+
+        if (ch === '/' && code[i + 1] === '*') {
+            output += '/*';
+            i += 2;
+            while (i < n && !(code[i] === '*' && code[i + 1] === '/')) {
+                output += code[i++];
+            }
+            if (i < n) {
+                output += '*/';
+                i += 2;
+            }
+            continue;
+        }
+
+        if (
+            ch === 't' &&
+            (i === 0 || !/[a-zA-Z0-9_$]/.test(code[i - 1]))
+        ) {
+            const match = trackCallAtPos.exec(code.slice(i));
+            if (match) {
+                const varName = match[2];
+                output += `track('${varName}', () => ${varName})`;
+                i += match[0].length;
+                continue;
+            }
+        }
+
+        output += ch;
+        i++;
+    }
+
+    return output;
+}
+
+/**
+ * Compiles player code inside a sandboxed factory function with shadowed globals.
+ * Extracts both `start` (optional) and `update` functions.
+ *
+ * HOW THE SANDBOX WORKS:
+ * 1. Global browser objects (window, document, fetch, eval, Function, globalThis, self)
+ *    are declared as formal parameters and passed as `undefined`.
+ * 2. An inner IIFE enforces `"use strict";` so undeclared variables (e.g. `x = 5;`)
+ *    throw a ReferenceError instead of polluting the global window object.
+ * 3. By keeping `"use strict";` inside the inner IIFE, having `eval` in the outer
+ *    parameter list is 100% valid ECMAScript and does not cause a SyntaxError.
+ */
+export function compilePlayerCode(
+    rawCode: string,
+    api: RobotAPI,
+    sleepFn: (ms: number) => Promise<void>
+): CompiledScript {
+    // 1. Auto-async sleep transformation for update() and start()
+    let preparedCode = injectAsyncSleep(rawCode);
+
+    // 2. Loop counter protection with single top-level __loopCount
+    preparedCode = injectLoopProtection(preparedCode);
+
+    // 3. Track getters transformation
+    preparedCode = injectTrackGetters(preparedCode);
+
+    // 4. Construct sandboxed function factory
+    const createPlayerScope = new Function(
+        'moveRight',
+        'moveLeft',
+        'stop',
+        'jump',
+        'detect',
+        'hasKey',
+        'getPosition',
+        'getSpeed',
+        'isTouching',
+        'track',
+        'sleep',
+        'window',
+        'document',
+        'fetch',
+        'eval',
+        'Function',
+        'globalThis',
+        'self',
+        `
         return (function() {
             "use strict";
             ${preparedCode}
             return {
                 start: typeof start === 'function' ? start : null,
-                update: typeof update === 'function' ? update : null
+                update: typeof update === 'function' ? update : null,
+                signal: typeof signal === 'function' ? signal : null
             };
         })();
         `
-        );
+    );
 
-        // Execute the factory once to establish player closure scope
-        const script: CompiledScript = createPlayerScope(
-            api.moveRight,
-            api.moveLeft,
-            api.stop,
-            api.jump,
-            api.detect,
-            api.hasKey,
-            api.getPosition,
-            api.getSpeed,
-            api.isTouching,
-            api.track,
-            sleepFn,
-            undefined, // shadows window
-            undefined, // shadows document
-            undefined, // shadows fetch
-            undefined, // shadows eval
-            undefined, // shadows Function
-            undefined, // shadows globalThis
-            undefined  // shadows self
-        );
+    // Execute the factory once to establish player closure scope
+    const script: CompiledScript = createPlayerScope(
+        api.moveRight,
+        api.moveLeft,
+        api.stop,
+        api.jump,
+        api.detect,
+        api.hasKey,
+        api.getPosition,
+        api.getSpeed,
+        api.isTouching,
+        api.track,
+        sleepFn,
+        undefined, // shadows window
+        undefined, // shadows document
+        undefined, // shadows fetch
+        undefined, // shadows eval
+        undefined, // shadows Function
+        undefined, // shadows globalThis
+        undefined  // shadows self
+    );
 
-        if (!script.update && !script.start) {
-            throw new Error("No update() or start() function found. Please define 'function update() { ... }' or 'function start() { ... }'.");
+        if (!script.update && !script.start && !script.signal) {
+            throw new Error(
+                "No update(), start(), or signal() function found. Please define 'function update() { ... }', 'function start() { ... }', or 'function signal() { ... }'."
+            );
         }
 
         return script;
     }
 
+    interface PendingDelay {
+        timer: Phaser.Time.TimerEvent | null | undefined;
+        reject: (err: Error) => void;
+    }
+
     /**
      * Manages player code lifecycle: compilation, sequential start() execution,
-     * fixed tick loop (100ms), and error handling.
+     * fixed tick loop (100ms), on-demand signal() interrupts with stun/cooldown,
+     * and error handling.
      */
     export class CodeRunner {
         private scene: Phaser.Scene;
         private api: RobotAPI;
         private onPostTick?: () => void;
         private onSleepStateChange?: (isSleeping: boolean) => void;
+        private onStunStateChange?: (isStunned: boolean) => void;
         private isUpdating: boolean = false;
+        private isSignalActive: boolean = false;
+        private isStunnedState: boolean = false;
+        private isSignalOnCooldown: boolean = false;
         private activeSleepCount: number = 0;
+        private pendingDelays: Set<PendingDelay> = new Set();
+        private signalCooldownTimer: Phaser.Time.TimerEvent | null | undefined = null;
         private currentRunId: number = 0;
+        private currentExecId: number = 0;
         private playerUpdateFn: (() => Promise<void> | void) | null = null;
+        private playerSignalFn: (() => Promise<void> | void) | null = null;
         private codeTimer: Phaser.Time.TimerEvent | null = null;
         private readonly tickIntervalMs: number = 100;
+        private readonly signalStunDurationMs: number = 1000;
+        private readonly signalCooldownMs: number = 1000;
 
         constructor(
             scene: Phaser.Scene,
             api: RobotAPI,
             onPostTick?: () => void,
-            onSleepStateChange?: (isSleeping: boolean) => void
+            onSleepStateChange?: (isSleeping: boolean) => void,
+            onStunStateChange?: (isStunned: boolean) => void
         ) {
             this.scene = scene;
             this.api = api;
             this.onPostTick = onPostTick;
             this.onSleepStateChange = onSleepStateChange;
+            this.onStunStateChange = onStunStateChange;
+        }
+
+        /**
+         * Cancels all pending sleep/stun delays and rejects their promises immediately
+         * so interrupted start()/update() executions stop cleanly without waiting for old timers.
+         */
+        private abortPendingDelays(): void {
+            this.currentExecId++;
+
+            if (this.pendingDelays.size > 0) {
+                const entries = Array.from(this.pendingDelays);
+                this.pendingDelays.clear();
+                for (const entry of entries) {
+                    entry.timer?.remove?.(false);
+                    entry.reject(new Error('__EXECUTION_ABORTED__'));
+                }
+            }
+
+            if (this.activeSleepCount > 0) {
+                this.activeSleepCount = 0;
+                this.onSleepStateChange?.(false);
+            }
+        }
+
+        private setStunned(stunned: boolean): void {
+            if (this.isStunnedState === stunned) return;
+            this.isStunnedState = stunned;
+            this.onStunStateChange?.(stunned);
         }
 
         /**
          * Pauses player execution for `ms` milliseconds using Phaser's clock timer.
-         * If the execution was stopped or restarted while sleeping (runId mismatch),
+         * If the execution was stopped, restarted, or interrupted by signal() while sleeping,
          * rejects with __EXECUTION_ABORTED__ to cancel remaining operations.
          */
-        private sleep(ms: number, runId: number): Promise<void> {
+        private sleep(ms: number, runId: number, execId: number): Promise<void> {
             // Immediately refresh tracked variables so values set right before sleep() are visible during the pause
             this.onPostTick?.();
 
@@ -804,35 +854,86 @@ export function injectLoopProtection(code: string): string {
             }
 
             return new Promise<void>((resolve, reject) => {
-                this.scene.time.delayedCall(safeMs, () => {
-                    // If runId changed while waiting (clicked Stop/Run), abort immediately
-                    if (this.currentRunId !== runId) {
-                        reject(new Error('__EXECUTION_ABORTED__'));
-                        return;
-                    }
+                        const entry: PendingDelay = { timer: null, reject };
+                        this.pendingDelays.add(entry);
 
-                    this.activeSleepCount = Math.max(0, this.activeSleepCount - 1);
-                    if (this.activeSleepCount === 0) {
-                        this.onSleepStateChange?.(false);
-                    }
+                        entry.timer = this.scene.time.delayedCall(safeMs, () => {
+                            this.pendingDelays.delete(entry);
 
-                    // Keep HUD fresh when sleep finishes
-                    this.onPostTick?.();
-                    resolve();
+                            // If runId or execId changed while waiting (Stop/Run/signal interrupt), abort immediately
+                            if (this.currentRunId !== runId || this.currentExecId !== execId) {
+                                reject(new Error('__EXECUTION_ABORTED__'));
+                                return;
+                            }
+
+                            this.activeSleepCount = Math.max(0, this.activeSleepCount - 1);
+                            if (this.activeSleepCount === 0) {
+                                this.onSleepStateChange?.(false);
+                            }
+
+                            // Keep HUD fresh when sleep finishes
+                            this.onPostTick?.();
+                            resolve();
+                        });
+                    });
+            }
+
+        /**
+         * Waits for the signal stun duration using Phaser's clock timer (so Pause freezes it)
+         * without emitting sleep "z" particle indicators.
+         */
+        private waitStun(ms: number, runId: number, execId: number): Promise < void> {
+                return new Promise<void>((resolve, reject) => {
+                    const entry: PendingDelay = { timer: null, reject };
+                    this.pendingDelays.add(entry);
+
+                    entry.timer = this.scene.time.delayedCall(ms, () => {
+                        this.pendingDelays.delete(entry);
+
+                        if (this.currentRunId !== runId || this.currentExecId !== execId) {
+                            reject(new Error('__EXECUTION_ABORTED__'));
+                            return;
+                        }
+
+                        resolve();
+                    });
                 });
+            }
+
+        private ensureUpdateTimerStarted(): void {
+                if(!this.playerUpdateFn || this.codeTimer) return;
+            this.codeTimer = this.scene.time.addEvent({
+                delay: this.tickIntervalMs,
+                callback: this.executeTick,
+                callbackScope: this,
+                loop: true,
             });
+        }
+
+        private startSignalCooldown(runId: number): void {
+            this.signalCooldownTimer?.remove?.(false);
+            this.isSignalOnCooldown = true;
+            this.signalCooldownTimer = this.scene.time.delayedCall(
+                this.signalCooldownMs,
+                () => {
+                    if (this.currentRunId !== runId) return;
+                    this.isSignalOnCooldown = false;
+                    this.signalCooldownTimer = null;
+                }
+            );
         }
 
         /**
          * Approach 1: Sequential Blocking Execution
          * 1. Compiles script.
          * 2. If start() exists, awaits it to completion (supporting sleep).
-         * 3. Once start() completes, starts the 100ms update() tick timer.
+         * 3. Once start() completes (or is interrupted by signal()), starts the 100ms update() tick timer.
          */
         async run(rawCode: string): Promise<void> {
             this.stop();
 
             const runId = ++this.currentRunId;
+            const startExecId = ++this.currentExecId;
 
             // Immediately notify React UI that execution has started
             EventBus.emit('code-started');
@@ -841,10 +942,11 @@ export function injectLoopProtection(code: string): string {
                 const script = compilePlayerCode(
                     rawCode,
                     this.api,
-                    (ms: number) => this.sleep(ms, runId)
+                        (ms: number) => this.sleep(ms, runId, this.currentExecId)
                 );
 
                 this.playerUpdateFn = script.update;
+                this.playerSignalFn = script.signal;
 
                 // Execute initial evaluation for tracked variables
                 this.onPostTick?.();
@@ -854,9 +956,22 @@ export function injectLoopProtection(code: string): string {
                     this.isUpdating = true;
                     try {
                         await script.start();
-                        this.onPostTick?.();
+                        if (this.currentRunId === runId && this.currentExecId === startExecId) {
+                            this.onPostTick?.();
+                        }
+                    } catch (err: any) {
+                        if (
+                            err?.message === '__EXECUTION_ABORTED__' &&
+                            this.currentRunId === runId
+                        ) {
+                            // start() was interrupted by signal(); keep the run alive so update() can run after signal()
+                        } else {
+                            throw err;
+                        }
                     } finally {
-                        this.isUpdating = false;
+                        if (this.currentRunId === runId && this.currentExecId === startExecId) {
+                            this.isUpdating = false;
+                        }
                     }
                 }
 
@@ -866,14 +981,7 @@ export function injectLoopProtection(code: string): string {
                 }
 
                 // If an update() function was provided, start the recurring tick loop
-                if (this.playerUpdateFn) {
-                    this.codeTimer = this.scene.time.addEvent({
-                        delay: this.tickIntervalMs,
-                        callback: this.executeTick,
-                        callbackScope: this,
-                        loop: true,
-                    });
-                }
+                this.ensureUpdateTimerStarted();
             } catch (err: any) {
                 // Silently ignore aborted execution caused by clicking stop while sleeping
                 if (err?.message === '__EXECUTION_ABORTED__') {
@@ -885,51 +993,137 @@ export function injectLoopProtection(code: string): string {
         }
 
         /**
+         * Triggers the player's optional signal() function on demand (e.g. Spacebar).
+         * Stops any currently running start()/update() execution, stuns the robot for 1s
+         * (pausing both movement and code execution), runs signal(), and then applies a 1s cooldown.
+         * Returns true if signal() was accepted and started, or false if unavailable/on cooldown.
+         */
+        async triggerSignal(): Promise<boolean> {
+            if (
+                !this.playerSignalFn ||
+                this.isSignalActive ||
+                this.isSignalOnCooldown
+            ) {
+                return false;
+            }
+
+            const runId = this.currentRunId;
+            const signalFn = this.playerSignalFn;
+
+            // Interrupt any active start() or update() sleep/execution immediately
+            this.abortPendingDelays();
+            this.isUpdating = false;
+            this.isSignalActive = true;
+
+            const signalExecId = this.currentExecId;
+
+            try {
+                // 1. Stun phase: pause code execution and movement for 1 second
+                this.setStunned(true);
+                await this.waitStun(this.signalStunDurationMs, runId, signalExecId);
+
+                if (this.currentRunId !== runId || this.currentExecId !== signalExecId) {
+                    return false;
+                }
+
+                // 2. Stun ends: run the player's signal() function
+                this.setStunned(false);
+                await signalFn();
+
+                if (this.currentRunId === runId && this.currentExecId === signalExecId) {
+                    this.onPostTick?.();
+                }
+            } catch (err: any) {
+                if (err?.message === '__EXECUTION_ABORTED__') {
+                    return false;
+                }
+                this.stop();
+                EventBus.emit(
+                    'code-error',
+                    `Runtime error in signal(): ${err?.message || String(err)}`
+                );
+                return false;
+            } finally {
+                if (this.currentRunId === runId && this.currentExecId === signalExecId) {
+                    this.setStunned(false);
+                    this.isSignalActive = false;
+                    // If start() was interrupted before arming update(), ensure update() resumes now
+                    this.ensureUpdateTimerStarted();
+                    this.startSignalCooldown(runId);
+                }
+            }
+
+            return true;
+        }
+
+        /**
          * Executes on every timer tick (every 100ms).
-         * Prevents overlapping ticks: if a previous update() is still awaiting sleep(),
-         * the new tick is safely skipped until the previous update() resolves.
+         * Prevents overlapping ticks: if a previous update() is still awaiting sleep()
+         * or a signal() stun/execution is active, the new tick is safely skipped.
          */
         private async executeTick(): Promise<void> {
-            if (!this.playerUpdateFn || this.isUpdating) return;
+            if (!this.playerUpdateFn || this.isUpdating || this.isSignalActive) return;
 
+            const tickRunId = this.currentRunId;
+            const tickExecId = this.currentExecId;
             this.isUpdating = true;
             try {
                 await this.playerUpdateFn();
-                this.onPostTick?.();
+                if (this.currentRunId === tickRunId && this.currentExecId === tickExecId) {
+                    this.onPostTick?.();
+                }
             } catch (err: any) {
-                // Silently ignore aborted promises caused by stopping/restarting while sleeping
+                // Silently ignore aborted promises caused by stopping/restarting/signal interrupt while sleeping
                 if (err?.message === '__EXECUTION_ABORTED__') {
                     return;
                 }
                 this.stop();
                 EventBus.emit('code-error', `Runtime error in update(): ${err?.message || String(err)}`);
             } finally {
-                this.isUpdating = false;
+                if (this.currentRunId === tickRunId && this.currentExecId === tickExecId) {
+                    this.isUpdating = false;
+                }
             }
         }
 
         stop(): void {
-            // Increment runId to invalidate any pending sleep() promises from this session
+            // Increment runId and abort pending delays to invalidate any in-flight sleep/stun promises
             this.currentRunId++;
+            this.abortPendingDelays();
             this.isUpdating = false;
+            this.isSignalActive = false;
+            this.setStunned(false);
 
-            if (this.activeSleepCount > 0) {
-                this.activeSleepCount = 0;
-                this.onSleepStateChange?.(false);
-            }
+            this.signalCooldownTimer?.remove?.(false);
+            this.signalCooldownTimer = null;
+            this.isSignalOnCooldown = false;
 
             if (this.codeTimer) {
                 this.codeTimer.remove();
                 this.codeTimer = null;
             }
             this.playerUpdateFn = null;
+            this.playerSignalFn = null;
+        }
+
+        hasSignal(): boolean {
+            return this.playerSignalFn !== null;
         }
 
         isSleeping(): boolean {
             return this.activeSleepCount > 0;
         }
 
+        isStunned(): boolean {
+            return this.isStunnedState;
+        }
+
         isRunning(): boolean {
-            return this.playerUpdateFn !== null || this.isUpdating;
+            return (
+                this.playerUpdateFn !== null ||
+                this.playerSignalFn !== null ||
+                this.isUpdating ||
+                this.isSignalActive
+            );
         }
     }

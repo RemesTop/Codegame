@@ -116,12 +116,13 @@ export class Game extends Phaser.Scene {
                 this.hud.registerTrack(label, valueOrGetter),
         };
 
-        // Initialize CodeRunner with scene, API, post-tick HUD refresh, and sleep particle state callback
+        // Initialize CodeRunner with scene, API, post-tick HUD refresh, sleep particle, and signal stun callbacks
         this.codeRunner = new CodeRunner(
             this,
             api,
             () => this.hud.evaluateTrackedVariables(),
-            (isSleeping: boolean) => this.player?.setSleeping(isSleeping)
+                (isSleeping: boolean) => this.player?.setSleeping(isSleeping),
+            (isStunned: boolean) => this.player?.setStunned(isStunned)
         );
 
         // --- Preview Camera Panning / Scrolling (active while frozen before Run) ---
@@ -129,6 +130,9 @@ export class Game extends Phaser.Scene {
 
         // --- Hover World Coordinate Readout ---
         this.setupHoverCoordTracking();
+
+        // --- Spacebar Trigger for Optional signal() Function ---
+        this.setupSignalControls();
 
         // --- Phaser <-> React Communication ---
         EventBus.on('run-code', this.handleRunCode, this);
@@ -450,6 +454,56 @@ export class Game extends Phaser.Scene {
                 lastY = null;
                 EventBus.emit('pointer-coords', null);
             }
+        });
+    }
+
+    /**
+     * Listens for Spacebar presses during an active run to trigger the player's
+     * optional signal() function, ignoring keypresses while typing in the code editor.
+     */
+    private setupSignalControls(): void {
+        if (typeof window === 'undefined') return;
+
+        const isEditableTarget = (el: EventTarget | null): boolean => {
+            if (!el || typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) {
+                return false;
+            }
+            return (
+                el.tagName === 'TEXTAREA' ||
+                el.tagName === 'INPUT' ||
+                el.isContentEditable ||
+                Boolean(el.closest?.('.monaco-editor'))
+            );
+        };
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.code !== 'Space' && event.key !== ' ') return;
+            if (event.repeat) return;
+            if (
+                !this.isSimulating ||
+                this.isPaused ||
+                this.isDying ||
+                this.isResetting
+            ) {
+                return;
+            }
+            if (
+                isEditableTarget(event.target) ||
+                isEditableTarget(document.activeElement)
+            ) {
+                return;
+            }
+            if (!this.codeRunner?.hasSignal()) {
+                return;
+            }
+
+            event.preventDefault();
+            void this.codeRunner.triggerSignal();
+        };
+
+        window.addEventListener('keydown', onKeyDown);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            window.removeEventListener('keydown', onKeyDown);
         });
     }
 

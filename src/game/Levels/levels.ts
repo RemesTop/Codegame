@@ -145,6 +145,11 @@ function start() {
 function update() {
 
 }
+
+// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+function signal() {
+
+}
 `;
 
 const LEVEL_4_STARTER_CODE = `// Level 4
@@ -154,6 +159,11 @@ function start() {
 }
 
 function update() {
+
+}
+
+// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+function signal() {
 
 }
 `;
@@ -167,6 +177,11 @@ function start() {
 function update() {
 
 }
+
+// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+function signal() {
+
+}
 `;
 
 const LEVEL_6_STARTER_CODE = `// Level 6
@@ -178,6 +193,11 @@ function start() {
 function update() {
 
 }
+
+// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+function signal() {
+
+}
 `;
 
 const LEVEL_7_STARTER_CODE = `// Level 7
@@ -187,6 +207,11 @@ function start() {
 }
 
 function update() {
+
+}
+
+// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+function signal() {
 
 }
 `;

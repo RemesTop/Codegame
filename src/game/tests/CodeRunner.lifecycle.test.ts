@@ -419,3 +419,80 @@ test('sleep should normalize each invalid duration to zero', async () => {
   );
   expect(scene.time.delayedCall).toHaveBeenCalledTimes(3);
 });
+
+test('triggerSignal interrupts running sleep, stuns for 1s, runs signal(), resumes update(), and enforces 1s cooldown', async () => {
+  const delayedCalls: Array<{ ms: number; cb: () => void; remove: ReturnType<typeof vi.fn> }> = [];
+  scene.time.delayedCall = vi.fn((ms: number, cb: () => void) => {
+    const entry = { ms, cb, remove: vi.fn() };
+    delayedCalls.push(entry);
+    return entry;
+  });
+
+  const onStun = vi.fn();
+  const onSleep = vi.fn();
+  const runner = new CodeRunner(scene, api, undefined, onSleep, onStun);
+
+  const runPromise = runner.run(`
+    function start() {
+      sleep(5000);
+      moveLeft();
+    }
+    function update() {
+      moveRight();
+    }
+    function signal() {
+      stop();
+    }
+  `);
+
+  expect(onSleep).toHaveBeenCalledWith(true);
+  expect(delayedCalls).toHaveLength(1);
+  expect(delayedCalls[0].ms).toBe(5000);
+
+  // Trigger signal while start() is sleeping
+  const signalPromise = runner.triggerSignal();
+
+  // Previous sleep timer is removed, sleep indicator clears, stun starts for 1000ms
+  expect(delayedCalls[0].remove).toHaveBeenCalledOnce();
+  expect(onSleep).toHaveBeenLastCalledWith(false);
+  expect(onStun).toHaveBeenCalledWith(true);
+  expect(runner.isStunned()).toBe(true);
+  expect(delayedCalls).toHaveLength(2);
+  expect(delayedCalls[1].ms).toBe(1000);
+
+  // Re-triggering during stun is ignored
+  expect(await runner.triggerSignal()).toBe(false);
+  expect(api.stop).not.toHaveBeenCalled();
+
+  // Wait for interrupted start() to settle and verify moveLeft() never ran
+  await runPromise;
+  expect(api.moveLeft).not.toHaveBeenCalled();
+
+  // Update ticks during stun are skipped
+  await mockTimer.callback?.();
+  expect(api.moveRight).not.toHaveBeenCalled();
+
+  // Finish the 1000ms stun -> stun ends, signal() runs, and 1000ms cooldown starts
+  delayedCalls[1].cb();
+  expect(await signalPromise).toBe(true);
+  expect(onStun).toHaveBeenLastCalledWith(false);
+  expect(runner.isStunned()).toBe(false);
+  expect(api.stop).toHaveBeenCalledTimes(1);
+  expect(delayedCalls).toHaveLength(3);
+  expect(delayedCalls[2].ms).toBe(1000);
+
+  // Re-triggering during the 1s cooldown is rejected
+  expect(await runner.triggerSignal()).toBe(false);
+
+  // Normal update() ticks resume after signal() completes
+  await mockTimer.callback?.();
+  expect(api.moveRight).toHaveBeenCalledTimes(1);
+
+  // Cooldown completes -> signal() can be triggered again
+  delayedCalls[2].cb();
+  const secondSignal = runner.triggerSignal();
+  expect(runner.isStunned()).toBe(true);
+  delayedCalls[3].cb();
+  expect(await secondSignal).toBe(true);
+  expect(api.stop).toHaveBeenCalledTimes(2);
+});
