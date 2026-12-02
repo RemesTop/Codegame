@@ -420,7 +420,7 @@ test('sleep should normalize each invalid duration to zero', async () => {
   expect(scene.time.delayedCall).toHaveBeenCalledTimes(3);
 });
 
-test('triggerSignal interrupts running sleep, stuns for 500ms, runs signal(), resumes update(), and enforces 1s cooldown', async () => {
+test('triggerSignal interrupts running sleep, stuns for 500ms, runs signal(), resumes update(), and enforces 100ms cooldown', async () => {
   const delayedCalls: Array<{ ms: number; cb: () => void; remove: ReturnType<typeof vi.fn> }> = [];
   scene.time.delayedCall = vi.fn((ms: number, cb: () => void) => {
     const entry = { ms, cb, remove: vi.fn() };
@@ -472,16 +472,16 @@ test('triggerSignal interrupts running sleep, stuns for 500ms, runs signal(), re
   await mockTimer.callback?.();
   expect(api.moveRight).not.toHaveBeenCalled();
 
-  // Finish the 1000ms stun -> stun ends, signal() runs, and 1000ms cooldown starts
+  // Finish the 500ms stun -> stun ends, signal() runs, and 100ms cooldown starts
   delayedCalls[1].cb();
   expect(await signalPromise).toBe(true);
   expect(onStun).toHaveBeenLastCalledWith(false);
   expect(runner.isStunned()).toBe(false);
   expect(api.stop).toHaveBeenCalledTimes(1);
   expect(delayedCalls).toHaveLength(3);
-  expect(delayedCalls[2].ms).toBe(1000);
+  expect(delayedCalls[2].ms).toBe(100);
 
-  // Re-triggering during the 1s cooldown is rejected
+  // Re-triggering during the 100ms cooldown is rejected
   expect(await runner.triggerSignal()).toBe(false);
 
   // Normal update() ticks resume after signal() completes
@@ -495,4 +495,47 @@ test('triggerSignal interrupts running sleep, stuns for 500ms, runs signal(), re
   delayedCalls[3].cb();
   expect(await secondSignal).toBe(true);
   expect(api.stop).toHaveBeenCalledTimes(2);
+});
+
+test('triggerSignal can interrupt a sleeping signal() once the 100ms cooldown expires', async () => {
+  const delayedCalls: Array<{ ms: number; cb: () => void; remove: ReturnType<typeof vi.fn> }> = [];
+  scene.time.delayedCall = vi.fn((ms: number, cb: () => void) => {
+    const entry = { ms, cb, remove: vi.fn() };
+    delayedCalls.push(entry);
+    return entry;
+  });
+
+  const runner = new CodeRunner(scene, api);
+  await runner.run(`
+    function update() {}
+    function signal() {
+      moveLeft();
+      sleep(3000);
+      moveRight();
+    }
+  `);
+
+  const firstSignal = runner.triggerSignal();
+  // Finish 500ms stun -> starts 100ms cooldown (delayedCalls[1]) and sleep(3000) (delayedCalls[2])
+  delayedCalls[0].cb();
+  await Promise.resolve();
+  expect(api.moveLeft).toHaveBeenCalledTimes(1);
+  expect(delayedCalls[1].ms).toBe(100);
+  expect(delayedCalls[2].ms).toBe(3000);
+
+  // Cooldown finishes while signal() is still sleeping -> second signal() interrupts immediately
+  delayedCalls[1].cb();
+  const secondSignal = runner.triggerSignal();
+  expect(delayedCalls[2].remove).toHaveBeenCalledOnce();
+  expect(runner.isStunned()).toBe(true);
+  expect(await firstSignal).toBe(false);
+  expect(api.moveRight).not.toHaveBeenCalled();
+
+  // Finish second stun and second sleep
+  delayedCalls[3].cb();
+  await Promise.resolve();
+  delayedCalls[5].cb();
+  expect(await secondSignal).toBe(true);
+  expect(api.moveLeft).toHaveBeenCalledTimes(2);
+  expect(api.moveRight).toHaveBeenCalledTimes(1);
 });

@@ -212,19 +212,211 @@ body {
     background-color: var(--accent-pink);
 }
 
-.btn-reset {
+.btn-danger {
+    background-color: #dc2626;
+    color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+    background-color: #ef4444;
+}
+
+.editor-toolbar-actions {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-toolbar-icon {
     padding: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background-color: transparent;
     color: var(--accent-lavender);
+    border-radius: 6px;
 }
 
-.btn-reset:hover:not(:disabled) {
-    background-color: transparent;
+.btn-toolbar-icon:hover:not(:disabled) {
+    background-color: rgba(192, 171, 201, 0.14);
     color: var(--accent-pink);
+}
+
+.btn-info.active {
+    background-color: rgba(158, 208, 221, 0.18);
+    color: var(--accent-cyan);
+}
+
+.editor-monaco-wrap {
+    width: 100%;
+    height: 100%;
+}
+
+/* In-editor Instructions (Hints) Panel */
+.editor-instructions {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: linear-gradient(165deg,
+            var(--bg-space) 0%,
+            var(--bg-indigo) 100%);
+    color: var(--text-primary);
+    overflow: hidden;
+}
+
+.editor-instructions-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(192, 171, 201, 0.3);
+    background: rgba(43, 22, 87, 0.7);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.editor-instructions-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.editor-instructions-title-row h2 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.03em;
+    color: var(--accent-pink);
+}
+
+.editor-instructions-close {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.editor-instructions-selector {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--accent-lavender);
+}
+
+.editor-instructions-select {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(192, 171, 201, 0.45);
+    background: var(--bg-space);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.editor-instructions-select:focus {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 1px;
+}
+
+.editor-instructions-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px;
+}
+
+.editor-instructions-card {
+    padding: 22px 24px;
+    border-radius: 10px;
+    border: 1px solid rgba(192, 171, 201, 0.35);
+    background: rgba(43, 22, 87, 0.75);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.editor-instructions-card-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.editor-instructions-badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(158, 208, 221, 0.16);
+    border: 1px solid rgba(158, 208, 221, 0.45);
+    color: var(--accent-cyan);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.editor-instructions-card-heading h3 {
+    margin: 0;
+    font-size: 19px;
+    color: var(--text-primary);
+}
+
+.editor-instructions-summary {
+    margin: 0 0 16px;
+    color: var(--accent-lavender);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.editor-instructions-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.editor-instructions-list li + li {
+    margin-top: 10px;
+}
+
+.editor-instructions-cmd {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(34, 34, 34, 0.85);
+    border: 1px solid rgba(158, 208, 221, 0.25);
+    color: var(--accent-cyan);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.88em;
+}
+
+.editor-instructions-example {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(192, 171, 201, 0.22);
+}
+
+.editor-instructions-example-label {
+    display: inline-block;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--accent-pink);
+}
+
+.editor-instructions-example pre {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: rgba(20, 16, 32, 0.9);
+    border: 1px solid rgba(192, 171, 201, 0.25);
+    overflow-x: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-primary);
 }
 
 /* Error message banner */

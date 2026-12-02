@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { IRefPhaserGame, PhaserGame } from './PhaserGame';
 import { Editor } from './Editor';
 import { Instructions } from './Instructions';
+import { LevelInstructions } from './LevelInstructions';
 import { LevelSelect } from './LevelSelect';
 import MainMenu from './MainMenu';
 import { EventBus } from './game/EventBus';
@@ -59,7 +60,14 @@ function App() {
     const [isPaused, setIsPaused] = useState<boolean>(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [showConfirm, setShowConfirm] = useState(false);
+    const [showInstructionsPane, setShowInstructionsPane] = useState(false);
+    const [selectedInstructionLevelId, setSelectedInstructionLevelId] =
+        useState<number>(() => getLevelIdFromUrl());
     const [hoverCoords, setHoverCoords] = useState<{ x: number; y: number } | null>(null);
+
+    useEffect(() => {
+        setSelectedInstructionLevelId(currentLevelId);
+    }, [currentLevelId]);
 
     // --- Update run timer while code is executing ---
     useEffect(() => {
@@ -443,36 +451,92 @@ function App() {
                         <span className="toolbar-timer">
                             {formatElapsedTime(elapsedMs)}
                         </span>
-                        <button
-                            className="button btn-reset"
-                            onClick={() => setShowConfirm(true)}
-                            disabled={isRunning}
-                            aria-label="Reset code"
-                            title="Reset code"
-                        >
-                            <svg
-                                width="20"
-                                height="20"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden="true"
+                        <div className="editor-toolbar-actions">
+                            <button
+                                className={`button btn-toolbar-icon btn-info ${showInstructionsPane ? 'active' : ''}`}
+                                onClick={(e) => {
+                                    e.currentTarget.blur();
+                                    if (!showInstructionsPane) {
+                                        setSelectedInstructionLevelId(
+                                            currentLevelId,
+                                        );
+                                        setShowInstructionsPane(true);
+                                    } else {
+                                        setShowInstructionsPane(false);
+                                    }
+                                }}
+                                aria-label="Toggle instructions"
+                                aria-pressed={showInstructionsPane}
+                                title={
+                                    showInstructionsPane
+                                        ? 'Back to code'
+                                        : 'Instructions'
+                                }
                             >
-                                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                                <path d="M3 3v5h5" />
-                            </svg>
-                        </button>
+                                <svg
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <circle cx="12" cy="12" r="10" />
+                                    <line x1="12" y1="16" x2="12" y2="12" />
+                                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                                </svg>
+                            </button>
+                            <button
+                                className="button btn-toolbar-icon btn-reset"
+                                onClick={() => setShowConfirm(true)}
+                                disabled={isRunning}
+                                aria-label="Reset code"
+                                title="Reset code"
+                            >
+                                <svg
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                                    <path d="M3 3v5h5" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
 
                     <div className="editor-content">
-                        <Editor
-                            defaultValue={code}
-                            value={code}
-                            onChange={setCode}
-                        />
+                        <div
+                            className="editor-monaco-wrap"
+                            style={{
+                                display: showInstructionsPane
+                                    ? 'none'
+                                    : 'block',
+                            }}
+                        >
+                            <Editor
+                                defaultValue={code}
+                                value={code}
+                                onChange={setCode}
+                            />
+                        </div>
+                        {showInstructionsPane && (
+                            <LevelInstructions
+                                currentLevelId={currentLevelId}
+                                selectedLevelId={selectedInstructionLevelId}
+                                onSelectLevel={setSelectedInstructionLevelId}
+                                onClose={() => setShowInstructionsPane(false)}
+                            />
+                        )}
                         {showConfirm && (
                             <div
                                 className="modal-overlay"
@@ -488,7 +552,7 @@ function App() {
                                     </p>
                                     <div className="modal-actions">
                                         <button
-                                            className="button"
+                                            className="button btn-secondary"
                                             onClick={() =>
                                                 setShowConfirm(false)
                                             }
@@ -496,7 +560,7 @@ function App() {
                                             Cancel
                                         </button>
                                         <button
-                                            className="button btn-stop"
+                                            className="button btn-danger"
                                             onClick={() => {
                                                 setCode(
                                                     currentLevel.starterCode,

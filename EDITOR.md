@@ -58,7 +58,7 @@ When you press Spacebar:
 * Any currently running `start()` or `update()` execution (including an active `sleep()`) is stopped immediately.
 * The robot twitches with a brief light flash and is **stunned for 0.5 seconds**. While stunned, movement is stopped temporarily and code execution waits, just like `sleep(500)`.
 * After the 0.5-second stun finishes, your `signal()` function runs (and can use `sleep()` and any robot commands).
-* Once `signal()` finishes, normal `update()` ticks resume and `signal()` has a **1-second cooldown** before it can be triggered again.
+* Once `signal()` finishes, normal `update()` ticks resume and `signal()` has a **0.1-second cooldown** before it can be triggered again.
 
 ```javascript
 let direction = "right";

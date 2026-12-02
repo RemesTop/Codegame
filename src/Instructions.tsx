@@ -39,7 +39,7 @@ export function Instructions({ onBack }: InstructionsProps) {
                                     Optionally add <code>signal()</code> and press{' '}
                                     <strong>Spacebar</strong> while running to
                                     interrupt other code, stun the robot for 0.5s,
-                                    and run <code>signal()</code> on demand (1s
+                                    and run <code>signal()</code> on demand (0.1s
                                     cooldown).
                                 </li>
                                 <li>
