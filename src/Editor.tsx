@@ -63,10 +63,10 @@ declare function jump(): void;
  * Negative angles wrap clockwise (e.g. -10 becomes 350) and values >= 360 wrap around.
  *
  * @param angle Direction in degrees (default: 0, straight right).
- * @param type Target type to detect: 'any', 'ground', 'platform', 'glass', 'jump-pad', 'goal', 'danger', 'key', or 'door' (default: 'any').
+ * @param type Target type to detect: 'any', 'ground', 'wall' (solid tiles and closed doors, not platforms; alias 'solid'), 'platform', 'glass', 'jump-pad', 'goal', 'danger', 'key', or 'door' (default: 'any').
  * @returns Distance in units (1 tile = 10) to the hit target, or undefined if not found or blocked by another type.
  */
-declare function detect(angle?: number, type?: 'any' | 'ground' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string): number | undefined;
+declare function detect(angle?: number, type?: 'any' | 'ground' | 'wall' | 'solid' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string): number | undefined;
 
 /**
  * Shoots a raycast from the character at the given angle and returns true if a matching
@@ -74,11 +74,11 @@ declare function detect(angle?: number, type?: 'any' | 'ground' | 'platform' | '
  * Draws the fading white ray only when true.
  *
  * @param angle Direction in degrees (0 = right, 90 = up, 180 = left, 270 = down).
- * @param type Target type to detect: 'any', 'ground', 'platform', 'glass', 'jump-pad', 'goal', 'danger', 'key', or 'door'.
+ * @param type Target type to detect: 'any', 'ground', 'wall' (solid tiles and closed doors, not platforms; alias 'solid'), 'platform', 'glass', 'jump-pad', 'goal', 'danger', 'key', or 'door'.
  * @param maxDistance Maximum distance in units (1 tile = 10) to check.
  * @returns true if a matching target is within maxDistance, otherwise false.
  */
-declare function detect(angle: number, type: 'any' | 'ground' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string, maxDistance: number): boolean;
+declare function detect(angle: number, type: 'any' | 'ground' | 'wall' | 'solid' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string, maxDistance: number): boolean;
 
 /**
  * Returns true if the character is currently holding a keycard, or false otherwise.

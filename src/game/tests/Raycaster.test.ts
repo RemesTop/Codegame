@@ -257,6 +257,36 @@ describe('castRay & Raycaster.detect', () => {
         expect(raycaster.detect(80, 80, level, goalBehind, 0, 'ground')).toBe(15);
     });
 
+    test("'wall' and 'solid' match solid tiles, level edges and closed doors", () => {
+        // Wall at col 4 (x: 128..160, y: 64..96)
+        const level = createMockLevel([
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 1],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+        ]);
+        const { scene } = createMockScene();
+        const raycaster = new Raycaster(scene);
+
+        // Solid tile and level edge both count as walls
+        expect(raycaster.detect(80, 80, level, [], 0, 'wall')).toBe(15);
+        expect(raycaster.detect(80, 80, level, [], 0, 'solid', 20)).toBe(true);
+        expect(raycaster.detect(80, 80, level, [], 180, 'wall')).toBe(25);
+
+        // A closed door in front of the wall also blocks the robot
+        const doorInFront: DetectObjectTarget[] = [
+            { type: 'door', x: 96, y: 64, width: 16, height: 32 },
+        ];
+        expect(raycaster.detect(80, 80, level, doorInFront, 0, 'wall')).toBe(5);
+
+        // A goal does not block, so 'wall' misses when the goal is hit first
+        const goalInFront: DetectObjectTarget[] = [
+            { type: 'goal', x: 96, y: 64, width: 16, height: 32 },
+        ];
+        expect(raycaster.detect(80, 80, level, goalInFront, 0, 'wall')).toBeUndefined();
+    });
+
     test('intersects 45-degree ramp geometry accurately instead of full tile box', () => {
         // '/' ramp-left (gid=2) at (col 2, row 1) -> x: 64..96, y: 32..64
         // Its sloped edge goes from (64, 64) to (96, 32).

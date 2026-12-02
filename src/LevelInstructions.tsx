@@ -1,278 +1,350 @@
 import { LEVELS } from './game/Levels/levels';
+import {
+    AngleCompass,
+    CodeExample,
+    LifecycleTimeline,
+    LookVsFeel,
+} from './InstructionVisuals';
 
-export interface LevelInstructionTip {
-    command?: string;
+/**
+ * One new thing a level introduces.
+ * - `code` is something the player can actually type (shown as a code chip).
+ * - `label` is a plain-language name for a mechanic, like "Glass platforms".
+ * Use one or the other so players can tell what is typeable at a glance.
+ */
+export interface NewThing {
+    code?: string;
+    label?: string;
     text: string;
 }
 
+/** Optional diagram shown under "New here". */
+type LevelVisual = 'lifecycle' | 'lifecycle-signal' | 'compass' | 'look-vs-feel';
+
 export interface LevelInstructionEntry {
     title: string;
-    summary: string;
-    tips: LevelInstructionTip[];
+    /** One quiet line of atmosphere. Keep it subtle. */
+    flavor: string;
+    /** The few things this level introduces. Aim for 1 to 3. */
+    newThings: NewThing[];
+    visual?: LevelVisual;
+    /** Shown collapsed, so players can try first. */
     example?: string;
+    /** Revealed one at a time, so players only see as much help as they ask for. */
+    hints: string[];
+    /** Earlier tools that are worth remembering here. */
+    stillUseful?: string[];
 }
 
 export const LEVEL_INSTRUCTIONS: Record<number, LevelInstructionEntry> = {
     1: {
-        title: 'Standard Movement',
-        summary: 'Get the robot moving and see how start() and update() work.',
-        tips: [
+        title: 'First Steps',
+        flavor: 'It already knows how to walk. It just needs to be told when.',
+        newThings: [
             {
-                command: 'moveRight() / moveLeft() / stop()',
-                text: 'Once you tell the robot to move, it keeps going until you tell it to stop or turn around.',
+                code: 'moveRight()  moveLeft()  stop()',
+                text: 'Once it starts walking, it keeps walking until you tell it otherwise.',
             },
             {
-                command: 'jump()',
-                text: 'Makes the robot jump if its feet are on the ground.',
+                code: 'jump()',
+                text: 'Jumps, as long as its feet are on something.',
             },
             {
-                command: 'sleep(ms)',
-                text: 'Pauses the script for a bit (1000 is one second). No need to mess with async or await.',
-            },
-            {
-                command: 'start() & update()',
-                text: 'start() runs once when you hit Run. After it finishes, update() keeps running every 100ms.',
-            },
-            {
-                command: 'track(myVar)',
-                text: 'Shows any variable in the top-right corner so you can see what the script is doing.',
+                code: 'start()  sleep(ms)',
+                text: 'start() runs once when you press Run, top to bottom. sleep(1000) waits one second before the next line.',
             },
         ],
+        visual: 'lifecycle',
         example: `function start() {
     moveRight();
-    sleep(1000);
+    sleep(1000);    // walk for one second
     jump();
-}
-
-function update() {
-    // Runs every 100ms after start() finishes
+    sleep(500);
+    stop();
 }`,
+        hints: [
+            'Run it once and watch where it goes wrong. Then change one sleep() at a time.',
+            'A shorter sleep() means an earlier jump. Changes of 100 or 200 are usually enough.',
+        ],
     },
     2: {
-        title: 'Hazards & Sensors',
-        summary: 'Watch out for the green skull tiles and let the robot look ahead.',
-        tips: [
+        title: 'Looking Ahead',
+        flavor: 'Timing everything by hand works. Until it does not.',
+        newThings: [
             {
-                command: 'Danger tiles',
-                text: 'Touching a green skull tile ends the attempt and resets the room, so get it over them cleanly.',
+                code: 'update()',
+                text: 'Instead of one fixed plan, check the level every 0.1 seconds and react to what is there.',
             },
             {
-                command: 'detect(angle, type, maxDistance)',
-                text: 'Shoots a sensor ray from the robot. 0 is right, 90 is up, 180 is left, and 270 is down (negative angles work too).',
+                code: 'detect(angle, type, distance)',
+                text: "Looks in one direction. detect(0, 'wall', 20) asks: is there a wall within 2 tiles to the right?",
             },
             {
-                command: 'Distances',
-                text: 'Every tile is 10 units wide. Give detect() a maxDistance to get true or false, or leave it out to get the exact distance.',
-            },
-            {
-                command: 'Types',
-                text: "Hover over any tile or object in the game view to see its exact detect() type next to the coordinates (like 'ground', 'danger', or 'goal').",
+                label: 'Green skull tiles',
+                text: 'One touch and the level resets.',
             },
         ],
+        visual: 'compass',
         example: `function update() {
     moveRight();
-    if (detect(0, 'ground', 15) || detect(-30, 'danger', 20)) {
-        jump();
+
+    if (detect(0, 'wall', 15)) {
+        jump();     // wall just ahead
+    }
+    if (detect(-30, 'danger', 20)) {
+        jump();     // skulls ahead, slightly below
     }
 }`,
+        hints: [
+            'Hover any tile to see its name in the bottom bar. That name is the word detect() wants.',
+            'Jumping too late? Raise the distance. Too early? Lower it.',
+            'Pointing slightly downward (like -30) catches things on the floor ahead.',
+        ],
     },
     3: {
-        title: 'Keycards, Doors & signal()',
-        summary: 'Get the robot to the keycard and door, or try triggering code with Spacebar.',
-        tips: [
+        title: 'Keycards & the Override',
+        flavor: 'Spacebar works. It just does not feel good. For one of you.',
+        newThings: [
             {
-                command: 'Keycards & Doors',
-                text: 'Walk the robot into a keycard to pick it up. Getting close to a locked door opens it automatically.',
+                label: 'Keycards & doors',
+                text: 'Walk into a keycard to pick it up. A locked door opens when the robot gets close while carrying one.',
             },
             {
-                command: 'hasKey()',
-                text: 'Tells you if the robot is holding a keycard, making it easy to change its path once it has one.',
+                code: 'hasKey()',
+                text: 'True while it is carrying a keycard. Handy for turning back once it has one.',
             },
             {
-                command: 'signal()',
-                text: 'Press Spacebar while running to force an override. It jolts the robot for 0.5s before running signal(). The robot clearly does not like it, though you are free to ignore that.',
-            },
-            {
-                command: 'detect(..., "key" / "door")',
-                text: "You can also scan for 'key' and 'door' with detect().",
+                code: 'signal()',
+                text: 'Runs when you press Space. It interrupts whatever was running and jolts the robot for half a second first. It works every time.',
             },
         ],
-        example: `let dir = 'right';
-
-function update() {
-    if (dir === 'right') moveRight();
-    else moveLeft();
-}
-
-function signal() {
-    dir = dir === 'right' ? 'left' : 'right';
-}`,
-    },
-    4: {
-        title: 'Reactive Loops & Multiple Doors',
-        summary: 'Let the robot react to walls and ground instead of guessing every sleep() timer.',
-        tips: [
-            {
-                command: 'isTouching(type)',
-                text: "Checks direct contact: 'ground' (under feet), 'wall' / 'left' / 'right' (any solid tile, closed door, or level edge on the side), 'ceiling', or 'any'.",
-            },
-            {
-                command: 'Multiple keys',
-                text: 'Each keycard opens one door. Use hasKey() to check whether it still needs another key.',
-            },
-            {
-                command: 'Keep update() simple',
-                text: 'Mixing isTouching() with detect() lets a few lines guide the robot through most of the room on its own.',
-            },
-        ],
+        visual: 'lifecycle-signal',
         example: `let goingRight = true;
 
 function update() {
-    if (goingRight) moveRight();
-    else moveLeft();
+    if (goingRight) {
+        moveRight();
+    } else {
+        moveLeft();
+    }
+}
 
-    if (isTouching('right')) goingRight = false;
-    if (isTouching('left')) goingRight = true;
-    if (isTouching('ground') && detect(-45, 'danger', 20)) jump();
+function signal() {
+    goingRight = !goingRight;   // Space: turn around
 }`,
+        hints: [
+            'You can solve this without signal(). hasKey() tells you when to turn around.',
+            "detect() can also look for 'key' and 'door'.",
+        ],
+        stillUseful: ['detect()', 'update()'],
+    },
+    4: {
+        title: 'Look vs Feel',
+        flavor: 'Walk until something stops you. Turn around. Repeat.',
+        newThings: [
+            {
+                code: 'isTouching(type)',
+                text: "Feels instead of looks. isTouching('wall') is true while the robot is pressed against one. 'left', 'right', 'ground' and 'ceiling' work too.",
+            },
+            {
+                label: 'More than one door',
+                text: 'Each keycard opens one door.',
+            },
+        ],
+        visual: 'look-vs-feel',
+        example: `let goingRight = true;
+
+function update() {
+    if (goingRight) {
+        moveRight();
+    } else {
+        moveLeft();
+    }
+
+    if (isTouching('right')) {
+        goingRight = false;     // bumped into something on the right
+    }
+    if (isTouching('left')) {
+        goingRight = true;      // bumped into something on the left
+    }
+}`,
+        hints: [
+            'Rule of thumb: detect() to plan ahead, isTouching() to react to what just happened.',
+            "Checking isTouching('ground') before jump() avoids wasted jumps in mid-air.",
+            'Use hasKey() to tell whether it still needs another keycard.',
+        ],
+        stillUseful: ['hasKey()', 'detect()'],
     },
     5: {
-        title: 'One-Way & Glass Platforms',
-        summary: 'Jump up through metal platforms, and do not leave the robot standing on glass.',
-        tips: [
+        title: 'Platforms',
+        flavor: 'Some floors hold. Some only hold for a moment.',
+        newThings: [
             {
-                command: 'One-way platforms',
-                text: 'The robot can jump straight up through metal platforms from underneath and land on top of them.',
+                label: 'Metal platforms',
+                text: 'The robot can jump up through them from below and land on top.',
             },
             {
-                command: 'Glass platforms',
-                text: 'The light-blue glass platforms crack as soon as the robot lands on them. They shatter after 0.5s, or right away if it jumps off.',
-            },
-            {
-                command: 'Platform detection',
-                text: "detect() can look for 'platform' (metal and intact glass) or 'glass' specifically. Once glass breaks, rays pass straight through it.",
-            },
-            {
-                command: 'isTouching("platform" / "glass")',
-                text: 'Useful if you want the robot to jump off glass the moment its feet touch down.',
+                label: 'Glass platforms',
+                text: 'Crack on landing and shatter half a second later, or right away if it jumps off. Broken glass stays broken until the level resets.',
             },
         ],
         example: `function update() {
     if (isTouching('glass')) {
-        // Get off before it breaks
-        jump();
+        jump();     // do not stand around on glass
     }
 }`,
+        hints: [
+            "'platform' means metal or glass, in both detect() and isTouching(). 'glass' means only glass.",
+            "'wall' never matches platforms, since the robot can pass through them.",
+        ],
+        stillUseful: ['isTouching()', 'detect()'],
     },
     6: {
-        title: 'Coordinates & State Machines',
-        summary: 'Track the robot position and speed to get through tall vertical rooms.',
-        tips: [
+        title: 'Coordinates & Keeping Watch',
+        flavor: 'It helps to know exactly where it is. Someone should.',
+        newThings: [
             {
-                command: 'getPosition()',
-                text: 'Gives you { x, y } in game units (1 tile = 10). These match the numbers shown in the bottom bar when you hover over the map.',
+                code: 'getPosition()',
+                text: '{ x, y } using the same numbers as the hover coordinates. x grows to the right, y grows upward, and 1 tile = 10.',
             },
             {
-                command: 'getSpeed()',
-                text: 'Gives you { x, y } speed (+x is right, +y is going up, -y is falling down).',
+                code: 'getSpeed()',
+                text: '{ x, y } speed. Positive y means rising, negative y means falling.',
             },
             {
-                command: 'Hover to measure',
-                text: 'Hover your mouse over any ledge while stopped to grab its (x, y) coordinates for your if statements.',
+                code: 'track(variable)',
+                text: 'Shows a variable in the top-right corner while the script runs. Useful when the robot does something and you are not sure why.',
             },
         ],
-        example: `function update() {
-    const pos = getPosition();
-    const spd = getSpeed();
+        example: `let height = 0;
+track(height);
 
-    if (!hasKey() && pos.y > 40) {
-        moveRight();
-    } else if (spd.y < 0 && pos.x > 120) {
-        moveLeft();
+function update() {
+    height = getPosition().y;
+
+    if (height < 50) {
+        moveRight();    // still on the lower floor
+    } else {
+        moveLeft();     // made it up, head back
     }
 }`,
+        hints: [
+            'Hover over a ledge to read its coordinates, then use those numbers in your if statements.',
+            'getSpeed().y below 0 means it has started falling. A good moment to steer.',
+        ],
+        stillUseful: ['hasKey()', 'isTouching()'],
     },
     7: {
         title: 'Jump Pads',
-        summary: 'Send the robot onto the green spring pads to launch it 5 tiles straight up.',
-        tips: [
+        flavor: 'Up is just another direction to be sent in.',
+        newThings: [
             {
-                command: 'Jump pads',
-                text: 'Walking or dropping onto a green jump pad flings the robot 5 tiles up automatically. No jump() call needed.',
+                label: 'Green jump pads',
+                text: 'Step on one and the robot is launched about 5 tiles straight up. No jump() needed.',
             },
             {
-                command: 'Mid-air steering',
-                text: 'You can still call moveLeft(), moveRight(), or stop() while it is airborne to guide it onto high ledges.',
-            },
-            {
-                command: 'detect(..., "jump-pad")',
-                text: "Look for 'jump-pad' with detect() to line up the approach.",
+                label: 'Steering in the air',
+                text: 'moveLeft(), moveRight() and stop() still work while it is airborne.',
             },
         ],
         example: `function update() {
-    if (detect(0, 'jump-pad', 25)) {
-        moveRight();
+    if (getPosition().y < 100) {
+        moveRight();    // walk onto the pad
+    } else {
+        moveLeft();     // launched: steer onto the ledge
     }
-    if (getSpeed().y > 0 && getPosition().y > 180) {
-        moveLeft();
-    }
-}`,
+}
+// Swap 100 for the ledge height you hovered.`,
+        hints: [
+            "detect(-45, 'jump-pad', 20) spots a pad ahead and below.",
+            'Steer near the top of the launch, when getSpeed().y gets close to 0.',
+        ],
+        stillUseful: ['getPosition()', 'getSpeed()'],
     },
     8: {
-        title: 'Jump Pads, Glass & signal()',
-        summary: 'Chain spring launches, fragile glass hops, and quick direction changes.',
-        tips: [
+        title: 'One Step at a Time',
+        flavor: 'Same moves as before. Just more of them, in a row.',
+        newThings: [
             {
-                command: 'Quick pivots',
-                text: 'Use getPosition() to flip direction cleanly after a launch, or hit Spacebar for signal() if you do not mind jolting it.',
+                label: 'Nothing new to learn',
+                text: 'Combines jump pads, glass and turns. The new skill is splitting the route into steps.',
             },
             {
-                command: 'One-shot glass',
-                text: 'Broken glass stays gone until the room resets, so plan ahead if the robot has to come back the same way.',
-            },
-            {
-                command: 'Track state',
-                text: 'Toss a track(state) at the top of the script so you can see where the logic is at while testing.',
+                code: 'let stage = 0;',
+                text: 'A variable outside update() that remembers which step the robot is on.',
             },
         ],
+        example: `let stage = 0;
+track(stage);
+
+function update() {
+    if (stage === 0) {
+        moveRight();
+        if (isTouching('right')) {
+            stage = 1;      // reached the wall
+        }
+    } else if (stage === 1) {
+        moveLeft();
+        if (getPosition().y > 150) {
+            stage = 2;      // got launched up
+        }
+    } else {
+        stop();
+    }
+}`,
+        hints: [
+            'Broken glass stays gone, so plan a route that never needs the same glass twice.',
+            'signal() can push stage forward by hand, if you do not mind the jolt.',
+        ],
+        stillUseful: ['track()', 'getPosition()', 'isTouching()'],
     },
     9: {
-        title: 'Multi-Stage Routing',
-        summary: 'Break bigger rooms down into simple steps.',
-        tips: [
+        title: 'The Long Way Round',
+        flavor: 'Bigger level. Same routine. Nobody said it would get more interesting.',
+        newThings: [
             {
-                command: 'Use a step counter',
-                text: 'A simple let stage = 0; outside update() makes it easy to split the route into small chunks.',
-            },
-            {
-                command: 'Handle corners',
-                text: 'Checking isTouching("wall") or low getSpeed().x helps catch when the robot bumps into a wall.',
-            },
-            {
-                command: 'Scout the room first',
-                text: 'Before hitting Run, scroll or drag the game view to see where every key, door, and jump pad is placed.',
+                label: 'Nothing new to learn',
+                text: 'Same tools, longer route. Plan before you write.',
             },
         ],
+        hints: [
+            'Drag the view around before pressing Run and list every key, door and pad in order.',
+            'Write one stage, run it, then add the next. Do not write the whole route at once.',
+            "If it gets stuck against a wall, isTouching('wall') or a getSpeed().x near 0 will tell you.",
+        ],
+        stillUseful: ['let stage', 'track()', 'hasKey()'],
     },
     10: {
         title: 'Final Challenge',
-        summary: 'One last room to get the robot through.',
-        tips: [
+        flavor: 'The last one. Probably.',
+        newThings: [
             {
-                command: 'Map out the path',
-                text: 'Drag around the level while paused to check the keycard, door, glass platforms, and danger spots.',
-            },
-            {
-                command: 'Clean code or brute force',
-                text: 'You can guide it cleanly with update(), detect(), and getPosition(), or keep signal() ready on Spacebar to force tight turns whenever you want.',
-            },
-            {
-                command: 'Go for a fast time',
-                text: 'Once it makes it to the teleporter, try trimming extra sleeps or switching to sensor checks to beat your best time.',
+                label: 'Everything at once',
+                text: 'Keycard, door, glass, pads and danger, all in one place.',
             },
         ],
+        hints: [
+            'Map the route first. Every obstacle here is one you have already handled.',
+            'Clean sensor logic and Spacebar overrides both get it to the teleporter. Only one of you feels the difference.',
+            'Once it makes it, try replacing sleep() calls with sensor checks for a better time.',
+        ],
+        stillUseful: ['let stage', 'detect()', 'getPosition()', 'signal()'],
     },
 };
+
+/** Draws the optional diagram for a level. */
+function LevelVisualBlock({ visual }: { visual: LevelVisual }) {
+    switch (visual) {
+        case 'lifecycle':
+            return <LifecycleTimeline showSignal={false} />;
+        case 'lifecycle-signal':
+            return <LifecycleTimeline showSignal={true} />;
+        case 'compass':
+            return <AngleCompass />;
+        case 'look-vs-feel':
+            return <LookVsFeel />;
+    }
+}
 
 interface LevelInstructionsProps {
     currentLevelId: number;
@@ -293,7 +365,6 @@ export function LevelInstructions({
         : currentLevelId;
     const entry =
         LEVEL_INSTRUCTIONS[activeLevelId] ?? LEVEL_INSTRUCTIONS[1];
-    const activeLevelMeta = LEVELS.find((l) => l.id === activeLevelId);
 
     return (
         <div className="editor-instructions">
@@ -309,7 +380,7 @@ export function LevelInstructions({
                 </div>
 
                 <div className="editor-instructions-selector">
-                    <label htmlFor="instructions-level-select">Level:</label>
+                    <label htmlFor="instructions-level-select">Topic:</label>
                     <select
                         id="instructions-level-select"
                         className="editor-instructions-select"
@@ -318,11 +389,9 @@ export function LevelInstructions({
                     >
                         {availableLevels.map((lvl) => {
                             const info = LEVEL_INSTRUCTIONS[lvl.id];
-                            const suffix = info ? ` - ${info.title}` : '';
                             return (
                                 <option key={lvl.id} value={lvl.id}>
-                                    {lvl.name}
-                                    {suffix}
+                                    {info ? info.title : lvl.name}
                                 </option>
                             );
                         })}
@@ -331,41 +400,74 @@ export function LevelInstructions({
             </div>
 
             <div className="editor-instructions-body">
-                <div className="editor-instructions-card">
+                {/* key resets every collapsed hint/example when switching topics */}
+                <article className="editor-instructions-card" key={activeLevelId}>
                     <div className="editor-instructions-card-heading">
-                        <span className="editor-instructions-badge">
-                            {activeLevelMeta?.name ?? `Level ${activeLevelId}`}
-                        </span>
                         <h3>{entry.title}</h3>
                     </div>
-                    <p className="editor-instructions-summary">
-                        {entry.summary}
-                    </p>
+                    <p className="editor-instructions-flavor">{entry.flavor}</p>
 
-                    <ul className="editor-instructions-list">
-                        {entry.tips.map((tip, idx) => (
+                    <h4 className="editor-instructions-section-title">
+                        New here
+                    </h4>
+                    <ul className="editor-instructions-new">
+                        {entry.newThings.map((thing, idx) => (
                             <li key={idx}>
-                                {tip.command && (
+                                {thing.code ? (
                                     <code className="editor-instructions-cmd">
-                                        {tip.command}
+                                        {thing.code}
                                     </code>
-                                )}{' '}
-                                <span>{tip.text}</span>
+                                ) : (
+                                    <strong className="editor-instructions-label">
+                                        {thing.label}
+                                    </strong>
+                                )}
+                                <p>{thing.text}</p>
                             </li>
                         ))}
                     </ul>
 
-                    {entry.example && (
-                        <div className="editor-instructions-example">
-                            <span className="editor-instructions-example-label">
-                                Example
-                            </span>
-                            <pre>
-                                <code>{entry.example}</code>
-                            </pre>
+                    {entry.visual && (
+                        <div className="editor-instructions-visual">
+                            <LevelVisualBlock visual={entry.visual} />
                         </div>
                     )}
-                </div>
+
+                    {entry.example && (
+                        <details className="editor-instructions-reveal">
+                            <summary>Show an example</summary>
+                            <CodeExample code={entry.example} />
+                        </details>
+                    )}
+
+                    {entry.hints.length > 0 && (
+                        <div className="editor-instructions-hints">
+                            <h4 className="editor-instructions-section-title">
+                                Stuck?
+                            </h4>
+                            {entry.hints.map((hint, idx) => (
+                                <details
+                                    key={idx}
+                                    className="editor-instructions-reveal editor-instructions-hint"
+                                >
+                                    <summary>Hint {idx + 1}</summary>
+                                    <p>{hint}</p>
+                                </details>
+                            ))}
+                        </div>
+                    )}
+
+                    {entry.stillUseful && entry.stillUseful.length > 0 && (
+                        <p className="editor-instructions-still">
+                            <span>Still useful:</span>
+                            {entry.stillUseful.map((item) => (
+                                <code key={item} className="editor-instructions-cmd">
+                                    {item}
+                                </code>
+                            ))}
+                        </p>
+                    )}
+                </article>
             </div>
         </div>
     );

@@ -1,155 +1,174 @@
+import {
+    AngleCompass,
+    CodeExample,
+    LifecycleTimeline,
+    LookVsFeel,
+} from './InstructionVisuals';
+
 interface InstructionsProps {
     onBack: () => void;
 }
 
+/** The single example on the menu page. Kept short on purpose. */
+const FIRST_SCRIPT = `function start() {
+    moveRight();  // once, when you press Run
+}
+
+function update() {
+    if (detect(0, 'wall', 10)) {
+        jump();  // wall one tile ahead? hop
+    }
+}`;
+
+/**
+ * Main menu Instructions page.
+ *
+ * Teaches only the 30-second mental model (look, write, run + the start/update
+ * timeline). Everything else is in a collapsed reference for returning players,
+ * because each level's in-editor `?` panel introduces new tools when they appear.
+ */
 export function Instructions({ onBack }: InstructionsProps) {
     return (
         <main className="instructions-page">
             <div className="instructions-header">
-                <button
-                    className="button btn-secondary"
-                    onClick={onBack}
-                >
+                <button className="button btn-secondary" onClick={onBack}>
                     ← Back
                 </button>
             </div>
 
-                <div className="instructions-content">
+            <div className="instructions-content">
+                <header className="instructions-intro">
                     <h1 className="instructions-title">Instructions</h1>
+                    <p className="instructions-flavor">
+                        There is a robot. There is a goal. The robot does exactly what
+                        it is told. You do the telling.
+                    </p>
+                </header>
 
-                        <div className="instructions-panels">
-                            <section className="instructions-panel">
-                                <h2>How it works</h2>
-                                <ul className="instructions-list">
-                                    <li>
-                                        Write JavaScript to guide the robot to the
-                                        teleporter goal.
-                                    </li>
-                                    <li>
-                                        <code>start()</code> runs once when you press
-                                        Run. <code>update()</code> loops every 100ms
-                                        after.
-                                    </li>
-                                    <li>
-                                        Optional <code>signal()</code> runs when you
-                                        press <strong>Spacebar</strong> (jolts the robot
-                                        for 0.5s, 0.1s cooldown).
-                                    </li>
-                                    <li>
-                                        Hover the level to see <code>(x, y)</code>{' '}
-                                        coordinates (1 tile = 10) and tile types. Click{' '}
-                                        <code>?</code> in the editor for level tips.
-                                    </li>
-                                </ul>
-                                <p className="instructions-note">
-                                    Your code and best times are saved automatically per
-                                    level in your browser.
-                                </p>
-                            </section>
-
-                                        <section className="instructions-panel">
-                                            <h2>Movement &amp; Utilities</h2>
-                                            <dl className="instructions-cmd-list">
-                                                <div className="instructions-cmd-row">
-                                                    <dt>
-                                                        <code>moveRight()</code>{' '}
-                                                        <code>moveLeft()</code>{' '}
-                                                        <code>stop()</code>
-                                                    </dt>
-                                                    <dd>Start or stop horizontal movement.</dd>
-                                                </div>
-                                                <div className="instructions-cmd-row">
-                                                    <dt>
-                                                        <code>jump()</code>
-                                                    </dt>
-                                                    <dd>
-                                                        Jump upward when standing on ground, a ramp,
-                                                        or a platform.
-                                                    </dd>
-                                                </div>
-                                                <div className="instructions-cmd-row">
-                                                    <dt>
-                                                        <code>sleep(ms)</code>
-                                                    </dt>
-                                                    <dd>
-                                                        Pause execution (<code>1000</code> = 1
-                                                        second). No <code>async/await</code> needed.
-                                                    </dd>
-                                                </div>
-                                                <div className="instructions-cmd-row">
-                                                    <dt>
-                                                        <code>track(variable)</code>
-                                                    </dt>
-                                                    <dd>
-                                                        Display a live variable in the top-right
-                                                        HUD.
-                                                    </dd>
-                                                </div>
-                                            </dl>
-                                        </section>
-
-                                        <section className="instructions-panel instructions-panel-wide">
-                                            <h2>Sensors &amp; State</h2>
-                                            <dl className="instructions-cmd-list instructions-cmd-grid">
-                                                <div className="instructions-cmd-row">
-                                                    <dt>
-                                                        <code>detect(angle, type, maxDistance)</code>
-                                                    </dt>
-                                                    <dd>
-                                                        Casts a ray (<code>0</code> right,{' '}
-                                                        <code>90</code> up, <code>180</code> left,{' '}
-                                    <code>270</code> down). Hover any tile or
-                                    object in-game to see its type (
-                                    <code>&apos;ground&apos;</code>,{' '}
-                                    <code>&apos;platform&apos;</code>,{' '}
-                                    <code>&apos;glass&apos;</code>,{' '}
-                                    <code>&apos;jump-pad&apos;</code>,{' '}
-                                    <code>&apos;danger&apos;</code>,{' '}
-                                    <code>&apos;key&apos;</code>,{' '}
-                                    <code>&apos;door&apos;</code>,{' '}
-                                    <code>&apos;goal&apos;</code>, or{' '}
-                                    <code>&apos;any&apos;</code>).
-                                </dd>
-                        </div>
-                        <div className="instructions-cmd-row">
-                            <dt>
-                                <code>isTouching(type)</code>
-                            </dt>
-                            <dd>
-                                Checks direct contact: <code>&apos;ground&apos;</code>{' '}
-                                (under feet), <code>&apos;wall&apos;</code> /{' '}
-                                <code>&apos;left&apos;</code> /{' '}
-                                <code>&apos;right&apos;</code> (solid tile,
-                                closed door, or level edge on the side),{' '}
-                                <code>&apos;ceiling&apos;</code>,{' '}
-                                <code>&apos;platform&apos;</code>,{' '}
-                                <code>&apos;glass&apos;</code>, or{' '}
-                                <code>&apos;any&apos;</code>.
-                            </dd>
-                        </div>
-                        <div className="instructions-cmd-row">
-                            <dt>
-                                <code>hasKey()</code>
-                            </dt>
-                            <dd>
-                                Returns <code>true</code> while the robot is
-                                holding a keycard.
-                            </dd>
-                        </div>
-                        <div className="instructions-cmd-row">
-                            <dt>
-                                <code>getPosition()</code> /{' '}
-                                <code>getSpeed()</code>
-                            </dt>
-                            <dd>
-                                Returns <code>{'{ x, y }'}</code> position
-                                (1 tile = 10) or velocity (+x right, +y up).
-                            </dd>
-                        </div>
-                    </dl>
+                <section className="instructions-section">
+                    <h2>The 30-second version</h2>
+                    <ol className="instructions-steps">
+                        <li className="instructions-step">
+                            <span className="instructions-step-num">1</span>
+                            <h3>Look</h3>
+                            <p>
+                                Hover over the level. The bottom bar shows where things
+                                are and what they are called.
+                            </p>
+                        </li>
+                        <li className="instructions-step">
+                            <span className="instructions-step-num">2</span>
+                            <h3>Write</h3>
+                            <p>
+                                Give the robot a routine in plain JavaScript. Get it to
+                                the teleporter.
+                            </p>
+                        </li>
+                        <li className="instructions-step">
+                            <span className="instructions-step-num">3</span>
+                            <h3>Run</h3>
+                            <p>
+                                Watch what it does. Fix the routine. Run it again. That
+                                is most of the job.
+                            </p>
+                        </li>
+                    </ol>
                 </section>
+
+                <section className="instructions-section">
+                    <h2>How a script runs</h2>
+                    <div className="instructions-split">
+                        <LifecycleTimeline />
+                        <CodeExample code={FIRST_SCRIPT} label="A whole script" />
+                    </div>
+                </section>
+
+                <p className="instructions-reassure">
+                    You do not need to memorize anything. Press <kbd>?</kbd> in the
+                    editor for tips on the new things as they show up.
+                </p>
+
+                <details className="instructions-reference">
+                    <summary>Full command reference</summary>
+
+                    <div className="reference-grid">
+                        <section className="reference-group">
+                            <h3>Move</h3>
+                            <dl>
+                                <dt><code>moveRight()</code> <code>moveLeft()</code> <code>stop()</code></dt>
+                                <dd>Starts walking (it keeps going) or stops.</dd>
+                                <dt><code>jump()</code></dt>
+                                <dd>Jumps, if its feet are on something.</dd>
+                            </dl>
+                        </section>
+
+                        <section className="reference-group">
+                            <h3>Wait &amp; watch</h3>
+                            <dl>
+                                <dt><code>sleep(ms)</code></dt>
+                                <dd>Pauses the script. 1000 is one second.</dd>
+                                <dt><code>track(variable)</code></dt>
+                                <dd>Shows a variable live in the top-right corner.</dd>
+                            </dl>
+                        </section>
+
+                        <section className="reference-group">
+                            <h3>Know</h3>
+                            <dl>
+                                <dt><code>hasKey()</code></dt>
+                                <dd>Is it holding a keycard?</dd>
+                                <dt><code>getPosition()</code></dt>
+                                <dd>
+                                    <code>{'{ x, y }'}</code>, same numbers as the hover
+                                    coordinates. 1 tile = 10.
+                                </dd>
+                                <dt><code>getSpeed()</code></dt>
+                                <dd>
+                                    <code>{'{ x, y }'}</code>. Positive x is right, positive
+                                    y is rising, negative y is falling.
+                                </dd>
+                            </dl>
+                        </section>
+
+                        <section className="reference-group reference-group-wide">
+                            <h3>Sense</h3>
+                            <LookVsFeel />
+                            <div className="reference-sense-detail">
+                                <AngleCompass />
+                                <table className="reference-types">
+                                    <thead>
+                                        <tr>
+                                            <th>Word</th>
+                                            <th><code>detect()</code></th>
+                                            <th><code>isTouching()</code></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr><td><code>'wall'</code></td><td>Blocks the robot</td><td>Left or right side</td></tr>
+                                        <tr><td><code>'ground'</code></td><td>Anything solid, platforms too</td><td>Under its feet</td></tr>
+                                        <tr><td><code>'platform'</code></td><td>Metal or glass</td><td>Standing on one</td></tr>
+                                        <tr><td><code>'glass'</code></td><td>Unbroken glass</td><td>Standing on it</td></tr>
+                                        <tr><td><code>'danger'</code> <code>'jump-pad'</code></td><td>Yes</td><td>No</td></tr>
+                                        <tr><td><code>'key'</code> <code>'door'</code> <code>'goal'</code></td><td>Yes</td><td>No</td></tr>
+                                        <tr><td><code>'left'</code> <code>'right'</code> <code>'ceiling'</code></td><td>No</td><td>Yes</td></tr>
+                                        <tr><td><code>'any'</code></td><td>First thing hit</td><td>Any contact</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p className="reference-note">
+                                Distances use the hover scale: 1 tile = 10. With a
+                                distance, <code>detect()</code> answers true or false.
+                                Without one, it gives the distance or{' '}
+                                <code>undefined</code>.
+                            </p>
+                        </section>
+                    </div>
+                </details>
+
+                <p className="instructions-note">
+                    Your code and best times are saved in this browser, per level.
+                </p>
             </div>
-        </div>
         </main >
     );
 }
