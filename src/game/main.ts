@@ -5,18 +5,24 @@ import { AUTO, Game, Types } from 'phaser';
 // https://docs.phaser.io/api-documentation/typedef/types-core#gameconfig
 const config: Types.Core.GameConfig = {
     type: AUTO,
-    width: 1024,
-    height: 768,
+    width: 2048,
+    height: 1664,
     parent: 'game-container',
-    backgroundColor: '#028af8',
+    backgroundColor: '#2ea9ef',
     roundPixels: true,
+    render: {
+        antialias: true,
+        mipmapFilter: 'LINEAR_MIPMAP_LINEAR',
+    },
     scene: [MainGame],
     physics: {
         default: 'arcade',
         arcade: {
+            tileBias: 32,
+            overlapBias: 16,
             gravity: {
                 x: 0,
-                y: 700,
+                y: 1400,
             },
         },
     },

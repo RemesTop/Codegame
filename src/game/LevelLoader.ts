@@ -14,6 +14,20 @@ export interface GoalRegion {
     height: number;
 }
 
+export interface KeycardSpawn {
+    /** Center X of the 32x32 keycard (from Tiled Point object). */
+    x: number;
+    /** Center Y of the 32x32 keycard (from Tiled Point object). */
+    y: number;
+}
+
+export interface DoorSpawn {
+    /** Center X of the 32x64 door (from Tiled Point at center of bottom tile). */
+    x: number;
+    /** Center Y of the 32x64 door (bottom-tile center Y minus 16px). */
+    y: number;
+}
+
 export interface LoadedLevel {
     definition: LevelDefinition;
     map: Phaser.Tilemaps.Tilemap;
@@ -24,8 +38,14 @@ export interface LoadedLevel {
     rampRightGids: Set<number>;
     ceilingRampLeftGids: Set<number>;
     ceilingRampRightGids: Set<number>;
+    oneWayGids: Set<number>;
+    glassGids: Set<number>;
+    jumpPadGids: Set<number>;
+    dangerGids: Set<number>;
     spawn: { x: number; y: number };
     goal: GoalRegion | null;
+    keycards: KeycardSpawn[];
+    doors: DoorSpawn[];
     destroy: () => void;
 }
 
@@ -103,8 +123,8 @@ function findGoalFromObjects(map: Phaser.Tilemaps.Tilemap): GoalRegion | null {
                     return {
                         x: obj.x,
                         y: obj.y,
-                        width: 32,
-                        height: 32,
+                        width: 64,
+                        height: 64,
                     };
                 }
             }
@@ -114,7 +134,51 @@ function findGoalFromObjects(map: Phaser.Tilemaps.Tilemap): GoalRegion | null {
 }
 
 /**
- * Loads Tiled JSON levels (with embedded tilesets) and 32x32 tilesets into a Phaser scene.
+ * Extracts key Point objects (name or type 'key').
+ * Point position is the center of the 32x32 keycard.
+ */
+export function findKeycardsFromObjects(map: Phaser.Tilemaps.Tilemap): KeycardSpawn[] {
+    const keycards: KeycardSpawn[] = [];
+    for (const objectLayer of map.objects) {
+        for (const obj of objectLayer.objects) {
+            if (obj.point !== true) continue;
+            const objName = (obj.name ?? '').toLowerCase();
+            const objType = (obj.type ?? '').toLowerCase();
+            if (objName === 'key' || objType === 'key') {
+                if (typeof obj.x === 'number' && typeof obj.y === 'number') {
+                    keycards.push({ x: obj.x, y: obj.y });
+                }
+            }
+        }
+    }
+    return keycards;
+}
+
+/**
+ * Extracts locked door Point objects (name or type 'door').
+ * Point position is the center of the bottom tile of the 32x64 (2-tile tall) door,
+ * so the door's sprite center is shifted up by 16px.
+ */
+export function findDoorsFromObjects(map: Phaser.Tilemaps.Tilemap): DoorSpawn[] {
+    const doors: DoorSpawn[] = [];
+    for (const objectLayer of map.objects) {
+        for (const obj of objectLayer.objects) {
+            if (obj.point !== true) continue;
+            const objName = (obj.name ?? '').toLowerCase();
+            const objType = (obj.type ?? '').toLowerCase();
+            if (objName === 'door' || objType === 'door') {
+                if (typeof obj.x === 'number' && typeof obj.y === 'number') {
+                    const halfTileH = (map.tileHeight || 64) / 2;
+                    doors.push({ x: obj.x, y: obj.y - halfTileH });
+                }
+            }
+        }
+    }
+    return doors;
+}
+
+/**
+ * Loads Tiled JSON levels (with embedded tilesets) and 64x64 tilesets into a Phaser scene.
  */
 export class LevelLoader {
     /**
@@ -153,6 +217,10 @@ export class LevelLoader {
         const rampRightGids = new Set<number>();
         const ceilingRampLeftGids = new Set<number>();
         const ceilingRampRightGids = new Set<number>();
+        const oneWayGids = new Set<number>();
+        const glassGids = new Set<number>();
+        const jumpPadGids = new Set<number>();
+        const dangerGids = new Set<number>();
 
         for (const mapTileset of map.tilesets) {
             const config = TILESETS[mapTileset.name];
@@ -174,9 +242,10 @@ export class LevelLoader {
             }
             phaserTilesets.push(added);
 
-            // Convert 0-based local tile indices into Tiled GIDs for this tileset
-            for (const [localIndexStr, shape] of Object.entries(config.tileShapes)) {
-                const gid = added.firstgid + Number(localIndexStr);
+            // Every tile defaults to 'solid' unless overridden in config.tileShapes
+            for (let localIndex = 0; localIndex < added.total; localIndex++) {
+                const gid = added.firstgid + localIndex;
+                const shape = config.tileShapes[localIndex] ?? 'solid';
                 if (shape === 'solid') {
                     solidGids.push(gid);
                 } else if (shape === 'ramp-left') {
@@ -187,6 +256,14 @@ export class LevelLoader {
                     ceilingRampLeftGids.add(gid);
                 } else if (shape === 'ceiling-ramp-right') {
                     ceilingRampRightGids.add(gid);
+                } else if (shape === 'one-way') {
+                    oneWayGids.add(gid);
+                } else if (shape === 'glass') {
+                    glassGids.add(gid);
+                } else if (shape === 'jump-pad') {
+                    jumpPadGids.add(gid);
+                } else if (shape === 'danger') {
+                    dangerGids.add(gid);
                 }
             }
         }
@@ -204,9 +281,17 @@ export class LevelLoader {
 
             if (meta.collides) {
                 // Only full solid tiles are marked colliding in Phaser's face calculator;
-                // 45-degree ramps are handled separately so adjacent solids keep their top/side faces.
+                // 45-degree ramps are handled separately in TilemapCollider.
                 if (solidGids.length > 0) {
                     layer.setCollision(solidGids);
+                    LevelLoader.cullInternalRampFaces(
+                        layer,
+                        new Set(solidGids),
+                        rampLeftGids,
+                        rampRightGids,
+                        ceilingRampLeftGids,
+                        ceilingRampRightGids
+                    );
                 }
                 collidingLayers.push(layer);
             }
@@ -217,8 +302,9 @@ export class LevelLoader {
         scene.physics.world.setBoundsCollision(true, true, true, false);
 
         // Center maps smaller than the viewport, or allow full scrolling on larger maps
-        const viewWidth = scene.scale.width;
-        const viewHeight = scene.scale.height;
+        const zoom = scene.cameras.main.zoom || 1;
+        const viewWidth = scene.scale.width / zoom;
+        const viewHeight = scene.scale.height / zoom;
         const boundsX = map.widthInPixels < viewWidth ? -(viewWidth - map.widthInPixels) / 2 : 0;
         const boundsY = map.heightInPixels < viewHeight ? -(viewHeight - map.heightInPixels) / 2 : 0;
         scene.cameras.main.setBounds(
@@ -230,6 +316,8 @@ export class LevelLoader {
 
         const spawn = findSpawnFromObjects(map, definition.spawn);
         const goal = findGoalFromObjects(map);
+        const keycards = findKeycardsFromObjects(map);
+        const doors = findDoorsFromObjects(map);
 
         return {
             definition,
@@ -241,8 +329,14 @@ export class LevelLoader {
             rampRightGids,
             ceilingRampLeftGids,
             ceilingRampRightGids,
+            oneWayGids,
+            glassGids,
+            jumpPadGids,
+            dangerGids,
             spawn,
             goal,
+            keycards,
+            doors,
             destroy: () => {
                 for (const layer of layers) {
                     layer.destroy();
@@ -250,5 +344,57 @@ export class LevelLoader {
                 map.destroy();
             },
         };
+    }
+
+    /**
+     * Clears hidden internal collision faces on solid tiles where they meet the
+     * full-length solid edge of a neighboring 45-degree floor or ceiling ramp,
+     * preventing Arcade Physics from snagging on seam corners.
+     */
+    private static cullInternalRampFaces(
+        layer: Phaser.Tilemaps.TilemapLayer,
+        solidGids: Set<number>,
+        rampLeftGids: Set<number>,
+        rampRightGids: Set<number>,
+        ceilingRampLeftGids: Set<number>,
+        ceilingRampRightGids: Set<number>
+    ): void {
+        if (typeof layer.forEachTile !== 'function' || typeof layer.getTileAt !== 'function') {
+            return;
+        }
+
+        const clearFace = (
+            tx: number,
+            ty: number,
+            face: 'faceLeft' | 'faceRight' | 'faceTop' | 'faceBottom'
+        ) => {
+            const neighbor = layer.getTileAt(tx, ty);
+            if (neighbor && solidGids.has(neighbor.index)) {
+                neighbor[face] = false;
+            }
+        };
+
+        layer.forEachTile((tile) => {
+            const gid = tile.index;
+            if (gid <= 0) return;
+
+            if (rampLeftGids.has(gid)) {
+                // '/' ramp has full solid right edge and bottom edge
+                clearFace(tile.x + 1, tile.y, 'faceLeft');
+                clearFace(tile.x, tile.y + 1, 'faceTop');
+            } else if (rampRightGids.has(gid)) {
+                // '\' ramp has full solid left edge and bottom edge
+                clearFace(tile.x - 1, tile.y, 'faceRight');
+                clearFace(tile.x, tile.y + 1, 'faceTop');
+            } else if (ceilingRampLeftGids.has(gid)) {
+                // Ceiling '\' (solid top-right) has full solid top edge and right edge
+                clearFace(tile.x, tile.y - 1, 'faceBottom');
+                clearFace(tile.x + 1, tile.y, 'faceLeft');
+            } else if (ceilingRampRightGids.has(gid)) {
+                // Ceiling '/' (solid top-left) has full solid top edge and left edge
+                clearFace(tile.x, tile.y - 1, 'faceBottom');
+                clearFace(tile.x - 1, tile.y, 'faceRight');
+            }
+        });
     }
 }

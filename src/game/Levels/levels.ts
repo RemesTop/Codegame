@@ -1,20 +1,38 @@
 import level1Data from './Level-1.json';
 import level2Data from './Level-2.json';
+import level3Data from './Level-3.json';
+import level4Data from './Level-4.json';
+import level5Data from './Level-5.json';
+import level6Data from './Level-6.json';
+import level7Data from './Level-7.json';
 
 /**
- * Collision shape of a single tile within a 32x32 tileset.
- * - 'solid': Full 32x32 blocking tile.
+ * Collision shape of a single tile within a 64x64 tileset.
+ * Any tile not listed in `tileShapes` defaults to `'solid'`.
+ * - 'solid': Full 64x64 blocking tile (default).
+ * - 'none': Non-colliding pass-through tile.
  * - 'ramp-left': 45-degree floor slope facing left (rises from bottom-left to top-right).
  * - 'ramp-right': 45-degree floor slope facing right (falls from top-left to bottom-right).
  * - 'ceiling-ramp-left': 45-degree upside-down ceiling corner facing left (solid top-right, '\' underside).
  * - 'ceiling-ramp-right': 45-degree upside-down ceiling corner facing right (solid top-left, '/' underside).
+ * - 'danger': Full 64x64 hazardous tile that kills the player on contact.
+ * - 'brittle': Full 64x64 tile replaced at load time by a brittle block that fades out after being stepped on.
+ * - 'one-way': Jump-through platform tile (passable from below and the sides; solid on top when falling from above).
+ * - 'glass': Breakable jump-through glass platform (cracks when stepped on, shatters after ~500ms or immediately on jump-off).
+ * - 'jump-pad': Mechanical spring pad that launches the player upward ~5 tiles on contact.
  */
 export type TileShape =
     | 'solid'
+    | 'none'
     | 'ramp-left'
     | 'ramp-right'
     | 'ceiling-ramp-left'
-    | 'ceiling-ramp-right';
+    | 'ceiling-ramp-right'
+    | 'danger'
+    | 'brittle'
+    | 'one-way'
+    | 'glass'
+    | 'jump-pad';
 
 export interface TilesetConfig {
     /** Tileset name matching the embedded tileset name in Tiled JSON. */
@@ -27,7 +45,7 @@ export interface TilesetConfig {
     tileHeight: number;
     margin?: number;
     spacing?: number;
-    /** Maps 0-based local tile index inside the tileset grid to its collision shape. */
+    /** Overrides for non-solid tiles (0-based local tile index -> shape). Unlisted tiles default to 'solid'. */
     tileShapes: Record<number, TileShape>;
 }
 
@@ -118,59 +136,86 @@ function update(){
 }
 `;
 
+const LEVEL_3_STARTER_CODE = `// Level 3
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
+const LEVEL_4_STARTER_CODE = `// Level 4
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
+const LEVEL_5_STARTER_CODE = `// Level 5
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
+const LEVEL_6_STARTER_CODE = `// Level 6
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
+const LEVEL_7_STARTER_CODE = `// Level 7
+
+function start() {
+    moveRight();
+}
+
+function update() {
+
+}
+`;
+
 /**
- * Registry of all 32x32 tilesets available to levels.
+ * Registry of all 64x64 tilesets available to levels.
  * Add new tilesets here when expanding the game with additional tile art.
  */
 export const TILESETS: Record<string, TilesetConfig> = {
-    Tileset1: {
-        name: 'Tileset1',
-        textureKey: 'Tileset1',
-        imagePath: 'tiles/Tileset1.png',
-        tileWidth: 32,
-        tileHeight: 32,
+    TilesetV1: {
+        name: 'TilesetV1',
+        textureKey: 'TilesetV1',
+        imagePath: 'tiles/TilesetV1.png',
+        tileWidth: 64,
+        tileHeight: 64,
         margin: 0,
         spacing: 0,
         tileShapes: {
-            0: 'solid',
-            1: 'solid',
-            2: 'ramp-left',
-            3: 'ramp-right',
-        },
-    },
-    TilesetV0: {
-        name: 'TilesetV0',
-        textureKey: 'TilesetV0',
-        imagePath: 'tiles/TilesetV0.png',
-        tileWidth: 32,
-        tileHeight: 32,
-        margin: 0,
-        spacing: 0,
-        tileShapes: {
-            0: 'solid',
-            1: 'solid',
-            2: 'solid',
-            3: 'solid',
-            4: 'solid',
-            5: 'solid',
-            6: 'solid',
-            7: 'solid',
-            8: 'solid',
-            9: 'solid',
-            10: 'solid',
-            11: 'solid',
-            12: 'solid',
-            13: 'solid',
-            14: 'solid',
-            15: 'ramp-right',
-            16: 'ramp-left',
-            17: 'solid',
-            18: 'solid',
-            19: 'solid',
-            20: 'solid',
-            21: 'ceiling-ramp-left',
-            22: 'ceiling-ramp-right',
-            23: 'solid',
+            21: 'ramp-right',
+            22: 'ramp-left',
+            30: 'ceiling-ramp-left',
+            31: 'ceiling-ramp-right',
+            36: 'one-way',
+            37: 'one-way',
+            38: 'one-way',
+            39: 'glass',
+            40: 'jump-pad',
+            43: 'brittle',
+            44: 'danger',
         },
     },
 };
@@ -185,8 +230,8 @@ export const LEVELS: LevelDefinition[] = [
         name: 'Level 1',
         mapData: level1Data as TiledMapJson,
         spawn: {
-            x: 544,
-            y: 384,
+            x: 1088,
+            y: 768,
         },
         starterCode: LEVEL_1_STARTER_CODE,
     },
@@ -195,10 +240,60 @@ export const LEVELS: LevelDefinition[] = [
         name: 'Level 2',
         mapData: level2Data as TiledMapJson,
         spawn: {
-            x: 27,
-            y: 907,
+            x: 352,
+            y: 1120,
         },
         starterCode: LEVEL_2_STARTER_CODE,
+    },
+    {
+        id: 3,
+        name: 'Level 3',
+        mapData: level3Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 160,
+        },
+        starterCode: LEVEL_3_STARTER_CODE,
+    },
+    {
+        id: 4,
+        name: 'Level 4',
+        mapData: level4Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 1312,
+        },
+        starterCode: LEVEL_4_STARTER_CODE,
+    },
+    {
+        id: 5,
+        name: 'Level 5',
+        mapData: level5Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 288,
+        },
+        starterCode: LEVEL_5_STARTER_CODE,
+    },
+    {
+        id: 6,
+        name: 'Level 6',
+        mapData: level6Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 288,
+        },
+        starterCode: LEVEL_6_STARTER_CODE,
+    },
+    {
+        id: 7,
+        name: 'Level 7',
+        mapData: level7Data as TiledMapJson,
+        spawn: {
+            x: 96,
+            y: 208,
+        },
+        starterCode: LEVEL_7_STARTER_CODE,
     },
 ];
 

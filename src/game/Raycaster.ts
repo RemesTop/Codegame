@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { LoadedLevel } from './LevelLoader';
 
-export type DetectTargetType = 'any' | 'ground' | 'goal' | string;
+export type DetectTargetType = 'any' | 'ground' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string;
 
 /** Number of player-facing coordinate and distance units per tile (1 tile = 10 units). */
 export const UNITS_PER_TILE = 10;
@@ -9,8 +9,8 @@ export const UNITS_PER_TILE = 10;
 /**
  * Converts a Phaser world pixel measurement into player-facing units (1 tile = 10 units).
  */
-export function pixelsToUnits(pixels: number, tileSize: number = 32): number {
-    const safeTileSize = tileSize > 0 ? tileSize : 32;
+export function pixelsToUnits(pixels: number, tileSize: number = 64): number {
+    const safeTileSize = tileSize > 0 ? tileSize : 64;
     return (pixels / safeTileSize) * UNITS_PER_TILE;
 }
 
@@ -337,6 +337,7 @@ export function castRay(
                     if (!tile || tile.index < 0) continue;
 
                     let t: number | null = null;
+                    let hitType: string = 'ground';
 
                     if (solidGidSet.has(tile.index)) {
                         t = rayIntersectAABB(
@@ -349,6 +350,54 @@ export function castRay(
                             tileRight,
                             tileBottom
                         );
+                    } else if (level.oneWayGids?.has(tile.index)) {
+                        t = rayIntersectAABB(
+                            originX,
+                            originY,
+                            dx,
+                            dy,
+                            tileLeft,
+                            tileTop,
+                            tileRight,
+                            tileBottom
+                        );
+                        hitType = 'platform';
+                    } else if (level.glassGids?.has(tile.index) && tile.visible !== false) {
+                        t = rayIntersectAABB(
+                            originX,
+                            originY,
+                            dx,
+                            dy,
+                            tileLeft,
+                            tileTop,
+                            tileRight,
+                            tileBottom
+                        );
+                        hitType = 'glass';
+                    } else if (level.jumpPadGids?.has(tile.index)) {
+                        t = rayIntersectAABB(
+                            originX,
+                            originY,
+                            dx,
+                            dy,
+                            tileLeft,
+                            tileTop,
+                            tileRight,
+                            tileBottom
+                        );
+                        hitType = 'jump-pad';
+                    } else if (level.dangerGids?.has(tile.index)) {
+                        t = rayIntersectAABB(
+                            originX,
+                            originY,
+                            dx,
+                            dy,
+                            tileLeft,
+                            tileTop,
+                            tileRight,
+                            tileBottom
+                        );
+                        hitType = 'danger';
                     } else if (level.rampLeftGids.has(tile.index)) {
                         // '/' floor ramp: solid bottom-right triangle
                         t = rayIntersectTriangle(
@@ -401,7 +450,7 @@ export function castRay(
                             distance: t,
                             x: originX + dx * t,
                             y: originY + dy * t,
-                            type: 'ground',
+                            type: hitType,
                         };
                     }
                 }
@@ -476,33 +525,43 @@ export class Raycaster {
 
         const { hit, endX, endY } = castRay(originX, originY, normalizedAngle, level, objects);
 
-        if (!hit || (normalizedType !== 'any' && hit.type !== normalizedType)) {
-            return hasDistanceLimit ? false : undefined;
-        }
-
-        const tileSize = level.map.tileWidth || 32;
-        const roundedDistance = Math.round(pixelsToUnits(hit.distance, tileSize));
-
-        if (hasDistanceLimit) {
-            const limit = Number(maxDistance);
-            if (!Number.isFinite(limit) || roundedDistance > limit) {
-                return false;
+            if (!hit) {
+                return hasDistanceLimit ? false : undefined;
             }
-            this.drawFadingRay(normalizedAngle, originX, originY, endX, endY);
-            return true;
-        }
 
-        this.drawFadingRay(normalizedAngle, originX, originY, endX, endY);
-        return roundedDistance;
-    }
+            const matchesType =
+                normalizedType === 'any' ||
+                hit.type === normalizedType ||
+                (normalizedType === 'ground' && (hit.type === 'platform' || hit.type === 'glass')) ||
+                (normalizedType === 'platform' && hit.type === 'glass');
+
+            if (!matchesType) {
+                return hasDistanceLimit ? false : undefined;
+            }
+
+            const tileSize = level.map.tileWidth || 64;
+            const roundedDistance = Math.round(pixelsToUnits(hit.distance, tileSize));
+
+            if (hasDistanceLimit) {
+                const limit = Number(maxDistance);
+                if (!Number.isFinite(limit) || roundedDistance > limit) {
+                    return false;
+                }
+                this.drawFadingRay(normalizedAngle, originX, originY, endX, endY);
+                return true;
+            }
+
+            this.drawFadingRay(normalizedAngle, originX, originY, endX, endY);
+            return roundedDistance;
+        }
 
     private drawFadingRay(
-        normalizedAngle: number,
-        startX: number,
-        startY: number,
-        endX: number,
-        endY: number
-    ): void {
+            normalizedAngle: number,
+            startX: number,
+            startY: number,
+            endX: number,
+            endY: number
+        ): void {
         if (!this.scene.add?.graphics) {
             return;
         }
@@ -524,7 +583,7 @@ export class Raycaster {
 
         const gfx = this.scene.add.graphics();
         gfx.setDepth(15);
-        gfx.lineStyle(2, 0xffffff, 0.9);
+        gfx.lineStyle(4, 0xffffff, 0.9);
         gfx.lineBetween(startX, startY, endX, endY);
         this.activeVisuals.set(normalizedAngle, gfx);
 
