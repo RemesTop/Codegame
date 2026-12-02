@@ -15,27 +15,27 @@ export interface LevelInstructionEntry {
 export const LEVEL_INSTRUCTIONS: Record<number, LevelInstructionEntry> = {
     1: {
         title: 'Standard Movement',
-        summary: 'Learn the basic commands to move, jump, pause, and loop.',
+        summary: 'Get the robot moving and see how start() and update() work.',
         tips: [
             {
                 command: 'moveRight() / moveLeft() / stop()',
-                text: 'Move continuously left or right, or stop horizontal movement.',
+                text: 'Once you tell the robot to move, it keeps going until you tell it to stop or turn around.',
             },
             {
                 command: 'jump()',
-                text: 'Jump upward when standing on solid ground, a ramp, or a platform.',
+                text: 'Makes the robot jump if its feet are on the ground.',
             },
             {
                 command: 'sleep(ms)',
-                text: 'Pause execution for a number of milliseconds (1000ms = 1 second). No async/await needed.',
+                text: 'Pauses the script for a bit (1000 is one second). No need to mess with async or await.',
             },
             {
                 command: 'start() & update()',
-                text: 'start() runs once when you press Run. After it finishes, update() runs repeatedly every 100ms.',
+                text: 'start() runs once when you hit Run. After it finishes, update() keeps running every 100ms.',
             },
             {
                 command: 'track(myVar)',
-                text: 'Display a live variable value in the top-right corner of the game view.',
+                text: 'Shows any variable in the top-right corner so you can see what the script is doing.',
             },
         ],
         example: `function start() {
@@ -50,23 +50,23 @@ function update() {
     },
     2: {
         title: 'Hazards & Sensors',
-        summary: 'Watch out for green danger tiles and use detect() to sense obstacles.',
+        summary: 'Watch out for the green skull tiles and let the robot look ahead.',
         tips: [
             {
                 command: 'Danger tiles',
-                text: 'Green skull tiles reset your run on contact. Jump over them cleanly.',
+                text: 'Touching a green skull tile ends the attempt and resets the room, so get it over them cleanly.',
             },
             {
                 command: 'detect(angle, type, maxDistance)',
-                text: 'Casts a ray from the robot. Angles: 0 = right, 90 = up, 180 = left, 270 = down (negative angles wrap clockwise).',
+                text: 'Shoots a sensor ray from the robot. 0 is right, 90 is up, 180 is left, and 270 is down (negative angles work too).',
             },
             {
                 command: 'Distances',
-                text: 'Measured in game units where 1 tile = 10 units. Pass maxDistance to get true/false, or omit it to get the distance.',
+                text: 'Every tile is 10 units wide. Give detect() a maxDistance to get true or false, or leave it out to get the exact distance.',
             },
             {
                 command: 'Types',
-                text: "Start with 'ground', 'danger', 'goal', or 'any'.",
+                text: "Hover over any tile or object in the game view to see its exact detect() type next to the coordinates (like 'ground', 'danger', or 'goal').",
             },
         ],
         example: `function update() {
@@ -78,23 +78,23 @@ function update() {
     },
     3: {
         title: 'Keycards, Doors & signal()',
-        summary: 'Collect a keycard to unlock the door, and use signal() for manual interrupts.',
+        summary: 'Get the robot to the keycard and door, or try triggering code with Spacebar.',
         tips: [
             {
                 command: 'Keycards & Doors',
-                text: 'Touch a floating keycard to pick it up. Walking near a locked door automatically unlocks it.',
+                text: 'Walk the robot into a keycard to pick it up. Getting close to a locked door opens it automatically.',
             },
             {
                 command: 'hasKey()',
-                text: 'Returns true while the robot is holding a keycard, so update() can change routes once collected.',
+                text: 'Tells you if the robot is holding a keycard, making it easy to change its path once it has one.',
             },
             {
                 command: 'signal()',
-                text: 'Press Spacebar while running (outside the editor) to interrupt other code, stun the robot briefly (0.5s), and run signal() on demand (0.1s cooldown).',
+                text: 'Press Spacebar while running to force an override. It jolts the robot for 0.5s before running signal(). The robot clearly does not like it, though you are free to ignore that.',
             },
             {
                 command: 'detect(..., "key" / "door")',
-                text: "You can also sense uncollected keys ('key') and locked doors ('door') with detect().",
+                text: "You can also scan for 'key' and 'door' with detect().",
             },
         ],
         example: `let dir = 'right';
@@ -110,19 +110,19 @@ function signal() {
     },
     4: {
         title: 'Reactive Loops & Multiple Doors',
-        summary: 'Use surface checks and sensors instead of brittle sleep() timings.',
+        summary: 'Let the robot react to walls and ground instead of guessing every sleep() timer.',
         tips: [
             {
                 command: 'isTouching(type)',
-                text: "Checks contact with 'ground', 'wall', 'left', 'right', 'ceiling', or 'any'. Great for bouncing off walls or checking before jumping.",
+                text: "Checks direct contact: 'ground' (under feet), 'wall' / 'left' / 'right' (any solid tile, closed door, or level edge on the side), 'ceiling', or 'any'.",
             },
             {
                 command: 'Multiple keys',
-                text: 'Each keycard opens one locked door. Check hasKey() to know whether to hunt for the next key or head for a door.',
+                text: 'Each keycard opens one door. Use hasKey() to check whether it still needs another key.',
             },
             {
-                command: 'Combine sensors',
-                text: 'Pairing isTouching("wall") with detect() lets one short update() loop navigate long corridors.',
+                command: 'Keep update() simple',
+                text: 'Mixing isTouching() with detect() lets a few lines guide the robot through most of the room on its own.',
             },
         ],
         example: `let goingRight = true;
@@ -138,47 +138,47 @@ function update() {
     },
     5: {
         title: 'One-Way & Glass Platforms',
-        summary: 'Jump up through metal scaffolds, and move fast on breakable glass.',
+        summary: 'Jump up through metal platforms, and do not leave the robot standing on glass.',
         tips: [
             {
                 command: 'One-way platforms',
-                text: 'You can jump up through metal platforms from below and pass through from the sides, then land cleanly on top.',
+                text: 'The robot can jump straight up through metal platforms from underneath and land on top of them.',
             },
             {
                 command: 'Glass platforms',
-                text: 'Light-blue glass platforms crack as soon as you land on them and shatter after 0.5s, or immediately when you jump off.',
+                text: 'The light-blue glass platforms crack as soon as the robot lands on them. They shatter after 0.5s, or right away if it jumps off.',
             },
             {
                 command: 'Platform detection',
-                text: "detect() recognizes 'platform' (metal and intact glass) and 'glass' (intact glass only). Both also match 'ground', and shattered glass lets rays pass through.",
+                text: "detect() can look for 'platform' (metal and intact glass) or 'glass' specifically. Once glass breaks, rays pass straight through it.",
             },
             {
                 command: 'isTouching("platform" / "glass")',
-                text: 'Check whether the robot is currently standing on a platform or fragile glass.',
+                text: 'Useful if you want the robot to jump off glass the moment its feet touch down.',
             },
         ],
         example: `function update() {
     if (isTouching('glass')) {
-        // Jump right away before it shatters under you
+        // Get off before it breaks
         jump();
     }
 }`,
     },
     6: {
         title: 'Coordinates & State Machines',
-        summary: 'Use getPosition() and getSpeed() to navigate tall vertical levels.',
+        summary: 'Track the robot position and speed to get through tall vertical rooms.',
         tips: [
             {
                 command: 'getPosition()',
-                text: 'Returns { x, y } in game units (1 tile = 10 units), matching the hover coordinates in the bottom bar (x = 0 left, y = 0 bottom).',
+                text: 'Gives you { x, y } in game units (1 tile = 10). These match the numbers shown in the bottom bar when you hover over the map.',
             },
             {
                 command: 'getSpeed()',
-                text: 'Returns { x, y } velocity in units/sec (+x right, +y moving up, -y falling down).',
+                text: 'Gives you { x, y } speed (+x is right, +y is going up, -y is falling down).',
             },
             {
                 command: 'Hover to measure',
-                text: 'Move your mouse over any ledge in the game view to read its exact (x, y) coordinates for your if-conditions.',
+                text: 'Hover your mouse over any ledge while stopped to grab its (x, y) coordinates for your if statements.',
             },
         ],
         example: `function update() {
@@ -194,19 +194,19 @@ function update() {
     },
     7: {
         title: 'Jump Pads',
-        summary: 'Use mechanical spring pads to launch 5 tiles straight up.',
+        summary: 'Send the robot onto the green spring pads to launch it 5 tiles straight up.',
         tips: [
             {
                 command: 'Jump pads',
-                text: 'Walking or falling onto a green mechanical jump pad automatically launches you 5 tiles upward. No jump() call needed.',
+                text: 'Walking or dropping onto a green jump pad flings the robot 5 tiles up automatically. No jump() call needed.',
             },
             {
-                command: 'Air control',
-                text: 'Call moveLeft(), moveRight(), or stop() while rising or falling to steer onto high ledges and platforms.',
+                command: 'Mid-air steering',
+                text: 'You can still call moveLeft(), moveRight(), or stop() while it is airborne to guide it onto high ledges.',
             },
             {
                 command: 'detect(..., "jump-pad")',
-                text: "Use 'jump-pad' in detect() to spot spring pads ahead or below you.",
+                text: "Look for 'jump-pad' with detect() to line up the approach.",
             },
         ],
         example: `function update() {
@@ -219,56 +219,56 @@ function update() {
 }`,
     },
     8: {
-        title: 'Combining Jump Pads, Glass & signal()',
-        summary: 'Chain spring launches, breakable glass hops, and quick signal() pivots.',
+        title: 'Jump Pads, Glass & signal()',
+        summary: 'Chain spring launches, fragile glass hops, and quick direction changes.',
         tips: [
             {
-                command: 'Mid-air pivots',
-                text: 'Use getPosition() or a Spacebar signal() trigger to flip direction cleanly after a jump pad launch.',
+                command: 'Quick pivots',
+                text: 'Use getPosition() to flip direction cleanly after a launch, or hit Spacebar for signal() if you do not mind jolting it.',
             },
             {
                 command: 'One-shot glass',
-                text: 'Remember shattered glass stays broken for the rest of the run, so plan your return route if you need to backtrack.',
+                text: 'Broken glass stays gone until the room resets, so plan ahead if the robot has to come back the same way.',
             },
             {
                 command: 'Track state',
-                text: 'Use track(state) to see which phase your state machine is currently in while debugging.',
+                text: 'Toss a track(state) at the top of the script so you can see where the logic is at while testing.',
             },
         ],
     },
     9: {
         title: 'Multi-Stage Routing',
-        summary: 'Coordinate multiple keys, doors, platforms, and jump pads.',
+        summary: 'Break bigger rooms down into simple steps.',
         tips: [
             {
-                command: 'Phase variable',
-                text: 'Keep a let stage = 0; variable outside update() and advance it when you pick up a key or cross key (x, y) coordinates.',
+                command: 'Use a step counter',
+                text: 'A simple let stage = 0; outside update() makes it easy to split the route into small chunks.',
             },
             {
-                command: 'Avoid getting stuck',
-                text: 'Check isTouching("wall") or Math.abs(getSpeed().x) < 5 to detect corners and change direction automatically.',
+                command: 'Handle corners',
+                text: 'Checking isTouching("wall") or low getSpeed().x helps catch when the robot bumps into a wall.',
             },
             {
-                command: 'Fast restarts',
-                text: 'Iterate quickly with Stop/Run and inspect coordinates by hovering the map while stopped.',
+                command: 'Scout the room first',
+                text: 'Before hitting Run, scroll or drag the game view to see where every key, door, and jump pad is placed.',
             },
         ],
     },
     10: {
         title: 'Final Challenge',
-        summary: 'Bring every movement, sensor, and timing tool together.',
+        summary: 'One last room to get the robot through.',
         tips: [
             {
-                command: 'Plan the route',
-                text: 'Scroll or drag across the paused level view to map out the keycard, door, glass platforms, and danger tiles first.',
+                command: 'Map out the path',
+                text: 'Drag around the level while paused to check the keycard, door, glass platforms, and danger spots.',
             },
             {
-                command: 'Hybrid control',
-                text: 'Combine an automated update() loop (using detect(), getPosition(), and isTouching()) with Spacebar signal() overrides for tricky jumps.',
+                command: 'Clean code or brute force',
+                text: 'You can guide it cleanly with update(), detect(), and getPosition(), or keep signal() ready on Spacebar to force tight turns whenever you want.',
             },
             {
-                command: 'Beat your best time',
-                text: 'Once your script finishes cleanly, tighten sleep() pauses and switch to reactive checks to shave off seconds.',
+                command: 'Go for a fast time',
+                text: 'Once it makes it to the teleporter, try trimming extra sleeps or switching to sensor checks to beat your best time.',
             },
         ],
     },
@@ -319,13 +319,10 @@ export function LevelInstructions({
                         {availableLevels.map((lvl) => {
                             const info = LEVEL_INSTRUCTIONS[lvl.id];
                             const suffix = info ? ` - ${info.title}` : '';
-                            const currentTag =
-                                lvl.id === currentLevelId ? ' (Current)' : '';
                             return (
                                 <option key={lvl.id} value={lvl.id}>
                                     {lvl.name}
                                     {suffix}
-                                    {currentTag}
                                 </option>
                             );
                         })}

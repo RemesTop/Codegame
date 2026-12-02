@@ -63,7 +63,11 @@ function App() {
     const [showInstructionsPane, setShowInstructionsPane] = useState(false);
     const [selectedInstructionLevelId, setSelectedInstructionLevelId] =
         useState<number>(() => getLevelIdFromUrl());
-    const [hoverCoords, setHoverCoords] = useState<{ x: number; y: number } | null>(null);
+    const [hoverCoords, setHoverCoords] = useState<{
+        x: number;
+        y: number;
+        types: string[];
+    } | null>(null);
 
     useEffect(() => {
         setSelectedInstructionLevelId(currentLevelId);
@@ -161,8 +165,12 @@ function App() {
             setIsLevelComplete(true);
         };
 
-        const onPointerCoords = (coords: { x: number; y: number } | null) => {
-            setHoverCoords(coords);
+        const onPointerCoords = (
+            coords: { x: number; y: number; types?: string[] } | null,
+        ) => {
+            setHoverCoords(
+                coords ? { x: coords.x, y: coords.y, types: coords.types ?? [] } : null,
+            );
         };
 
         EventBus.on("code-started", onCodeStarted);
@@ -423,6 +431,18 @@ function App() {
                                     ({hoverCoords.x}, {hoverCoords.y})
                                 </span>
                             )}
+                            {hoverCoords && hoverCoords.types.length > 0 && (
+                                <span className="game-footer-hover-types">
+                                    {hoverCoords.types.map((t) => (
+                                        <span
+                                            key={t}
+                                            className="game-footer-type-chip"
+                                        >
+                                            {t}
+                                        </span>
+                                    ))}
+                                </span>
+                            )}
                         </div>
                         <button
                             className="button btn-secondary"
@@ -474,8 +494,8 @@ function App() {
                                 }
                             >
                                 <svg
-                                    width="20"
-                                    height="20"
+                                    width="24"
+                                    height="24"
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     stroke="currentColor"
@@ -485,8 +505,8 @@ function App() {
                                     aria-hidden="true"
                                 >
                                     <circle cx="12" cy="12" r="10" />
-                                    <line x1="12" y1="16" x2="12" y2="12" />
-                                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                                    <line x1="12" y1="17" x2="12.01" y2="17" />
                                 </svg>
                             </button>
                             <button
@@ -497,8 +517,8 @@ function App() {
                                 title="Reset code"
                             >
                                 <svg
-                                    width="20"
-                                    height="20"
+                                    width="24"
+                                    height="24"
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     stroke="currentColor"

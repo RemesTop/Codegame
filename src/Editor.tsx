@@ -100,7 +100,7 @@ declare function getSpeed(): { x: number; y: number };
 /**
  * Returns true if the character is currently touching the given surface type.
  *
- * @param type Surface type: 'ground' (default), 'wall', 'left', 'right', 'ceiling', 'platform', 'glass', or 'any'.
+ * @param type Surface type: 'ground' (default, under feet), 'wall' (solid tile, closed door, or level edge on the left/right side), 'left', 'right', 'ceiling', 'platform', 'glass', or 'any'.
  */
 declare function isTouching(type?: 'ground' | 'wall' | 'left' | 'right' | 'ceiling' | 'platform' | 'glass' | 'any' | string): boolean;
 

@@ -418,12 +418,13 @@ export class Game extends Phaser.Scene {
     }
 
     /**
-     * Tracks the pointer's world coordinates inside the game canvas and emits
-     * them to React so the footer can display `(x, y)` next to the level name.
+     * Tracks the pointer's world coordinates and hovered object/tile types inside
+     * the game canvas and emits them to React for the footer readout.
      */
     private setupHoverCoordTracking(): void {
         let lastX: number | null = null;
         let lastY: number | null = null;
+        let lastTypesKey: string = '';
 
         // Keep Phaser's cached canvas bounds in sync with CSS scaling on window resize
         const onWindowResize = () => {
@@ -441,20 +442,89 @@ export class Game extends Phaser.Scene {
             const mapHeight = this.currentLevel?.map.heightInPixels ?? this.scale.height;
             const x = Math.round(pixelsToUnits(worldPoint.x, tileW));
             const y = Math.round(pixelsToUnits(mapHeight - worldPoint.y, tileH));
-            if (x !== lastX || y !== lastY) {
+            const types = this.getHoveredTypes(worldPoint.x, worldPoint.y);
+            const typesKey = types.join(',');
+            if (x !== lastX || y !== lastY || typesKey !== lastTypesKey) {
                 lastX = x;
                 lastY = y;
-                EventBus.emit('pointer-coords', { x, y });
+                lastTypesKey = typesKey;
+                EventBus.emit('pointer-coords', { x, y, types });
             }
         });
 
         this.input.on('gameout', () => {
-            if (lastX !== null || lastY !== null) {
+            if (lastX !== null || lastY !== null || lastTypesKey !== '') {
                 lastX = null;
                 lastY = null;
+                lastTypesKey = '';
                 EventBus.emit('pointer-coords', null);
             }
         });
+    }
+
+    /**
+     * Returns the detect() target type(s) under the given world pixel position.
+     */
+    private getHoveredTypes(worldX: number, worldY: number): string[] {
+        const types: string[] = [];
+        const addType = (t: string) => {
+            if (!types.includes(t)) types.push(t);
+        };
+
+        if (this.goalMarker?.getBounds().contains(worldX, worldY)) {
+            addType('goal');
+        }
+
+        for (const kc of this.keycardEntities) {
+            if (!kc.collected && kc.sprite.getBounds().contains(worldX, worldY)) {
+                addType('key');
+            }
+        }
+
+        for (const door of this.doorEntities) {
+            if (!door.isOpen && door.sprite.getBounds().contains(worldX, worldY)) {
+                addType('door');
+            }
+        }
+
+        if (this.currentLevel) {
+            const tileW = this.currentLevel.map.tileWidth || 64;
+            const tileH = this.currentLevel.map.tileHeight || 64;
+            const col = Math.floor(worldX / tileW);
+            const row = Math.floor(worldY / tileH);
+            const solidSet = new Set(this.currentLevel.solidGids);
+
+            for (const layer of this.currentLevel.collidingLayers) {
+                const tile = layer.getTileAt?.(col, row);
+                if (!tile || tile.index < 0) continue;
+
+                if (
+                    solidSet.has(tile.index) ||
+                    this.currentLevel.rampLeftGids.has(tile.index) ||
+                    this.currentLevel.rampRightGids.has(tile.index) ||
+                    this.currentLevel.ceilingRampLeftGids.has(tile.index) ||
+                    this.currentLevel.ceilingRampRightGids.has(tile.index)
+                ) {
+                    addType('ground');
+                } else if (this.currentLevel.oneWayGids?.has(tile.index)) {
+                    addType('platform');
+                    addType('ground');
+                } else if (
+                    this.currentLevel.glassGids?.has(tile.index) &&
+                    tile.visible !== false
+                ) {
+                    addType('glass');
+                    addType('platform');
+                    addType('ground');
+                } else if (this.currentLevel.jumpPadGids?.has(tile.index)) {
+                    addType('jump-pad');
+                } else if (this.currentLevel.dangerGids?.has(tile.index)) {
+                    addType('danger');
+                }
+            }
+        }
+
+        return types;
     }
 
     /**

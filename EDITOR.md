@@ -137,7 +137,7 @@ Returns an object `{ x, y }` with the character's current velocity in units per 
 
 ### `isTouching(type)`
 Returns `true` if the character is currently touching a surface of the given type, or `false` otherwise.
-* **`type`** (optional, default `'ground'`): Supported values are `'ground'` (any walkable floor, ramp, or platform), `'wall'` (left or right wall/door), `'left'`, `'right'`, `'ceiling'`, `'platform'` (one-way or intact glass platform), `'glass'` (intact glass platform), and `'any'`.
+* **`type`** (optional, default `'ground'`): Supported values are `'ground'` (any walkable floor, ramp, or platform under the robot's feet), `'wall'` (any solid tile, closed door, or level edge touching the left or right side), `'left'`, `'right'`, `'ceiling'`, `'platform'` (one-way or intact glass platform), `'glass'` (intact glass platform), and `'any'`.
 
 Example:
 ```javascript
