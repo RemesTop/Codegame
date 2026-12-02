@@ -792,7 +792,7 @@ export function compilePlayerCode(
         private playerSignalFn: (() => Promise<void> | void) | null = null;
         private codeTimer: Phaser.Time.TimerEvent | null = null;
         private readonly tickIntervalMs: number = 100;
-        private readonly signalStunDurationMs: number = 1000;
+        private readonly signalStunDurationMs: number = 500;
         private readonly signalCooldownMs: number = 1000;
 
         constructor(
@@ -1018,7 +1018,7 @@ export function compilePlayerCode(
             const signalExecId = this.currentExecId;
 
             try {
-                // 1. Stun phase: pause code execution and movement for 1 second
+                // 1. Stun phase: pause code execution and movement for 500ms
                 this.setStunned(true);
                 await this.waitStun(this.signalStunDurationMs, runId, signalExecId);
 

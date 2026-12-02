@@ -554,17 +554,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         if (!this.isStunned) return;
 
         this.stunElapsedMs += delta;
+        const progress = Math.min(1, this.stunElapsedMs / 500);
         const t = this.stunElapsedMs / 1000;
-        const twitchDecay = Math.max(0, 1 - t * 1.15);
+        const twitchDecay = Math.max(0, 1 - progress * 1.15);
 
         // Subtle high-frequency visual twitch on the character rig (hitbox stays steady)
         this.stunTwitchOffsetX = Math.sin(t * 58) * 4.5 * twitchDecay;
         this.stunTwitchOffsetY = Math.cos(t * 43) * 1.5 * twitchDecay;
 
-        // Subtle decaying lighter color tint flash (3 soft pulses across the 1s stun)
+        // Subtle decaying lighter color tint flash (2 soft pulses across the 0.5s stun)
         const pulse =
-            (0.5 + 0.5 * Math.cos(t * Math.PI * 6)) *
-            Math.max(0, 1 - t * 0.85);
+            (0.5 + 0.5 * Math.cos(progress * Math.PI * 4)) *
+            Math.max(0, 1 - progress * 0.85);
         this.applyStunTint(Math.max(0, Math.min(1, pulse)));
     }
 

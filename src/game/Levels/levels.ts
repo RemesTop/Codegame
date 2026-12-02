@@ -146,7 +146,7 @@ function update() {
 
 }
 
-// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+// Force to run this when you press Spacebar
 function signal() {
 
 }
@@ -162,7 +162,7 @@ function update() {
 
 }
 
-// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+// Force to run this when you press Spacebar
 function signal() {
 
 }
@@ -178,7 +178,7 @@ function update() {
 
 }
 
-// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+// Force to run this when you press Spacebar
 function signal() {
 
 }
@@ -194,7 +194,7 @@ function update() {
 
 }
 
-// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+// Force to run this when you press Spacebar
 function signal() {
 
 }
@@ -210,7 +210,7 @@ function update() {
 
 }
 
-// Runs when you press Spacebar (stuns the robot for 1s, 1s cooldown)
+// Force to run this when you press Spacebar
 function signal() {
 
 }

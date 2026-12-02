@@ -56,8 +56,8 @@ If you write a `signal()` function, you can trigger it on demand while your code
 
 When you press Spacebar:
 * Any currently running `start()` or `update()` execution (including an active `sleep()`) is stopped immediately.
-* The robot twitches with a brief light flash and is **stunned for 1 second**. While stunned, movement is stopped temporarily and code execution waits, just like `sleep(1000)`.
-* After the 1-second stun finishes, your `signal()` function runs (and can use `sleep()` and any robot commands).
+* The robot twitches with a brief light flash and is **stunned for 0.5 seconds**. While stunned, movement is stopped temporarily and code execution waits, just like `sleep(500)`.
+* After the 0.5-second stun finishes, your `signal()` function runs (and can use `sleep()` and any robot commands).
 * Once `signal()` finishes, normal `update()` ticks resume and `signal()` has a **1-second cooldown** before it can be triggered again.
 
 ```javascript
@@ -72,7 +72,7 @@ function update() {
   }
 }
 
-// Press Spacebar to reverse direction (after a 1s stun)
+// Press Spacebar to reverse direction (after a 0.5s stun)
 function signal() {
   direction = direction === "right" ? "left" : "right";
 }

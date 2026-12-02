@@ -420,7 +420,7 @@ test('sleep should normalize each invalid duration to zero', async () => {
   expect(scene.time.delayedCall).toHaveBeenCalledTimes(3);
 });
 
-test('triggerSignal interrupts running sleep, stuns for 1s, runs signal(), resumes update(), and enforces 1s cooldown', async () => {
+test('triggerSignal interrupts running sleep, stuns for 500ms, runs signal(), resumes update(), and enforces 1s cooldown', async () => {
   const delayedCalls: Array<{ ms: number; cb: () => void; remove: ReturnType<typeof vi.fn> }> = [];
   scene.time.delayedCall = vi.fn((ms: number, cb: () => void) => {
     const entry = { ms, cb, remove: vi.fn() };
@@ -452,13 +452,13 @@ test('triggerSignal interrupts running sleep, stuns for 1s, runs signal(), resum
   // Trigger signal while start() is sleeping
   const signalPromise = runner.triggerSignal();
 
-  // Previous sleep timer is removed, sleep indicator clears, stun starts for 1000ms
+  // Previous sleep timer is removed, sleep indicator clears, stun starts for 500ms
   expect(delayedCalls[0].remove).toHaveBeenCalledOnce();
   expect(onSleep).toHaveBeenLastCalledWith(false);
   expect(onStun).toHaveBeenCalledWith(true);
   expect(runner.isStunned()).toBe(true);
   expect(delayedCalls).toHaveLength(2);
-  expect(delayedCalls[1].ms).toBe(1000);
+  expect(delayedCalls[1].ms).toBe(500);
 
   // Re-triggering during stun is ignored
   expect(await runner.triggerSignal()).toBe(false);
