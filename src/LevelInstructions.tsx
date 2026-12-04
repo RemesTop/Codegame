@@ -39,7 +39,7 @@ export interface LevelInstructionEntry {
 export const LEVEL_INSTRUCTIONS: Record<number, LevelInstructionEntry> = {
     1: {
         title: 'First Steps',
-        flavor: 'It already knows how to walk. It just needs to be told when.',
+        flavor: 'Time for a new programming, little robot!',
         newThings: [
             {
                 code: 'moveRight()  moveLeft()  stop()',
@@ -63,13 +63,12 @@ export const LEVEL_INSTRUCTIONS: Record<number, LevelInstructionEntry> = {
     stop();
 }`,
         hints: [
-            'Run it once and watch where it goes wrong. Then change one sleep() at a time.',
             'A shorter sleep() means an earlier jump. Changes of 100 or 200 are usually enough.',
         ],
     },
     2: {
         title: 'Looking Ahead',
-        flavor: 'Timing everything by hand works. Until it does not.',
+        flavor: 'Finally putting that little CPU to work!',
         newThings: [
             {
                 code: 'update()',
@@ -80,7 +79,7 @@ export const LEVEL_INSTRUCTIONS: Record<number, LevelInstructionEntry> = {
                 text: "Looks in one direction. detect(0, 'wall', 20) asks: is there a wall within 2 tiles to the right?",
             },
             {
-                label: 'Green skull tiles',
+                label: 'Green hazard tiles',
                 text: 'One touch and the level resets.',
             },
         ],
@@ -92,12 +91,11 @@ export const LEVEL_INSTRUCTIONS: Record<number, LevelInstructionEntry> = {
         jump();     // wall just ahead
     }
     if (detect(-30, 'danger', 20)) {
-        jump();     // skulls ahead, slightly below
+        jump();     // hazard ahead, slightly below
     }
 }`,
         hints: [
             'Hover any tile to see its name in the bottom bar. That name is the word detect() wants.',
-            'Jumping too late? Raise the distance. Too early? Lower it.',
             'Pointing slightly downward (like -30) catches things on the floor ahead.',
         ],
     },
@@ -140,7 +138,7 @@ function signal() {
     },
     4: {
         title: 'Look vs Feel',
-        flavor: 'Walk until something stops you. Turn around. Repeat.',
+        flavor: '(Turn around) Every now and then, I get a little bit tired',
         newThings: [
             {
                 code: 'isTouching(type)',
@@ -171,7 +169,6 @@ function update() {
         hints: [
             'Rule of thumb: detect() to plan ahead, isTouching() to react to what just happened.',
             "Checking isTouching('ground') before jump() avoids wasted jumps in mid-air.",
-            'Use hasKey() to tell whether it still needs another keycard.',
         ],
         stillUseful: ['hasKey()', 'detect()'],
     },
@@ -294,7 +291,7 @@ function update() {
 }`,
         hints: [
             'Broken glass stays gone, so plan a route that never needs the same glass twice.',
-            'signal() can push stage forward by hand, if you do not mind the jolt.',
+            'signal() can push stage forward by hand, if you do not mind the shóck..',
         ],
         stillUseful: ['track()', 'getPosition()', 'isTouching()'],
     },
@@ -309,7 +306,6 @@ function update() {
         ],
         hints: [
             'Drag the view around before pressing Run and list every key, door and pad in order.',
-            'Write one stage, run it, then add the next. Do not write the whole route at once.',
             "If it gets stuck against a wall, isTouching('wall') or a getSpeed().x near 0 will tell you.",
         ],
         stillUseful: ['let stage', 'track()', 'hasKey()'],
@@ -324,9 +320,7 @@ function update() {
             },
         ],
         hints: [
-            'Map the route first. Every obstacle here is one you have already handled.',
-            'Clean sensor logic and Spacebar overrides both get it to the teleporter. Only one of you feels the difference.',
-            'Once it makes it, try replacing sleep() calls with sensor checks for a better time.',
+            'You have to be fast in this one! Try jumping to avoid breaking the glass.',
         ],
         stillUseful: ['let stage', 'detect()', 'getPosition()', 'signal()'],
     },

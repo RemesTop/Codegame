@@ -1,4 +1,4 @@
-# WIP Codegame
+# Codegame
 This is a programming-puzzle game made with React and Phaser 4. The point of the game is to control the player character by using code.
 
 ### How player Code Execution Works

@@ -82,12 +82,15 @@ export interface LevelDefinition {
 }
 
 const LEVEL_1_STARTER_CODE = `//Javascript
-let counter = 0;
-let direction = 'right';
 
-//Track your own variable in the game HUD
-track(counter);
-track(direction);
+//Standard movement functions
+//moveRight();  Tells the robot to move in a direction
+//moveLeft();
+//jump();       Tells the robot to jump
+//stop();       Tells the robot to stop
+
+//Use sleep() to time actions
+
 
 //Runs once when you press run
 function start() {
@@ -101,57 +104,52 @@ function start() {
     sleep(2000);
 }
 
-//After start() completes, update() function runs every 100ms
-function update() {
-    counter++;
-
-    if (counter < 20) {
-        moveLeft();
-        direction = 'left';
-    } else if (counter < 45) {
-        jump();
-        moveLeft();
-        direction = 'left';
-    }else {
-        stop();
-        direction = 'stopped';
-    }
-}
 `;
 
 const LEVEL_2_STARTER_CODE = `// Level 2
+let counter = 0;
 
-
+//Track your own variable in the game HUD
 //track(something);
+track(counter);
 
 function start() {
     moveRight();
-    sleep(500);    
+    sleep(700);    
     jump();
     sleep(1000);
-    jump();
-    sleep(500);
-
 }
 
+//Runs every 100ms after start() finishes
+//Use this function for repeat actions
 function update(){
-
+    counter++;
+    if (counter > 20) {
+        jump();
+    }
 }
 `;
 
 const LEVEL_3_STARTER_CODE = `// Level 3
 
+let timesShocked = 0;
+
+track(timesShocked);
+
 function start() {
     moveRight();
 }
 
 function update() {
-
+    //Detect a hazard -30 degrees downwards, 2 tiles ahead (1 tile = 10 units)
+    if (detect(-30, 'danger', 20)) {
+        stop();     
+    }
 }
 
 // Force to run this when you press Spacebar
 function signal() {
-
+    timesShocked+=1;
 }
 `;
 

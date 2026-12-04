@@ -179,7 +179,7 @@ function buildDemoDefinition(
 /**
  * Builds the 5 miniature levels used on the Instructions page slides:
  * 0: start() + sleep() + jump() over a block to the teleporter
- * 1: update() + detect() raycast jumping over green skull tiles
+ * 1: update() + detect() raycast jumping over green hazard tiles
  * 2: keycard pickup + Spacebar signal() stun override + locked door
  * 3: getPosition() + track(y) live HUD readout with a jump-pad launch onto an upper ledge
  * 4: glass platforms shattering on jump + live hover coordinate readout
@@ -918,7 +918,7 @@ export class InstructionDemoScene extends Phaser.Scene {
             }
         }
 
-        // Danger tile check (never allow passing through skull tiles)
+        // Danger tile check (never allow passing through hazard tiles)
         if (this.isTouchingDangerTile()) {
             this.finishAndRestartLoop(300);
             return;
