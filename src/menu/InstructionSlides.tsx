@@ -5,7 +5,7 @@ import {
     DEMO_WIDTH,
     DemoHoverInfo,
     InstructionDemoScene,
-} from './game/scenes/InstructionDemoScene';
+} from '../game/scenes/InstructionDemoScene';
 import { CodeExample } from './InstructionVisuals';
 
 interface SlideItem {

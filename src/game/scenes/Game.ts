@@ -10,25 +10,21 @@ import { GlassPlatformManager } from '../GlassPlatformManager';
 import { JumpPadManager } from '../JumpPadManager';
 import { DetectObjectTarget, pixelsToUnits, Raycaster } from '../Raycaster';
 import { ParallaxBackground } from '../ParallaxBackground';
-
-interface KeycardEntity {
-    sprite: Phaser.GameObjects.Image;
-    baseY: number;
-    collected: boolean;
-}
-
-interface DoorEntity {
-    sprite: Phaser.Physics.Arcade.Image;
-    collider: Phaser.Physics.Arcade.Collider;
-    isOpen: boolean;
-}
-
-interface TeleportBeamBar {
-    rect: Phaser.GameObjects.Rectangle;
-    baseY: number;
-    riseHeight: number;
-    progress: number;
-}
+import {
+    destroyGoalTeleportBars,
+    destroyLevelInteractables,
+    DoorEntity,
+    getHoveredTypesAt,
+    isPlayerTouchingDangerTile,
+    KeycardEntity,
+    preloadWorldAssets,
+    resetLevelInteractables,
+    spawnGoalTeleportBars,
+    spawnLevelInteractables,
+    TeleportBeamBar,
+    updateGoalTeleportBars,
+    updateKeycardBob,
+} from '../WorldHelpers';
 
 export class Game extends Phaser.Scene {
     private player!: Player;
@@ -60,6 +56,7 @@ export class Game extends Phaser.Scene {
     private readonly fallDeathMarginPx: number = 640;
     private isPaused: boolean = false;
     private resumeAsSimulating: boolean = false;
+    private loadGeneration: number = 0;
 
     // --- Sub-components ---
     private hud!: GameHUD;
@@ -72,16 +69,7 @@ export class Game extends Phaser.Scene {
     }
 
     preload() {
-        this.load.setPath('assets');
-        this.load.image('bg-sky', 'bg_neon_SKY.png');
-        this.load.image('bg-city', 'bg_blue_CITY.png');
-        this.load.image('keycard', 'keycard1.png');
-        this.load.image('door-closed', 'Locked-door-1.png');
-        this.load.image('door-open', 'Locked-door-2.png');
-        this.load.image('goal-teleport', 'teleport1.png');
-        Player.preload(this);
-        LevelLoader.preload(this);
-        JumpPadManager.preload(this);
+        preloadWorldAssets(this);
     }
 
     create() {
@@ -94,7 +82,7 @@ export class Game extends Phaser.Scene {
 
         // Load initial level from URL query param (?level=...)
         this.currentLevelId = getLevelIdFromUrl();
-        this.loadLevel(this.currentLevelId);
+        void this.loadLevel(this.currentLevelId);
 
         // Initialize HUD for tracked variables in top-right corner
         this.hud = new GameHUD(this);
@@ -174,7 +162,8 @@ export class Game extends Phaser.Scene {
     /**
      * Loads a level by ID, spawns or repositions the player, and attaches tile/ramp collisions.
      */
-    public loadLevel(levelId: number): void {
+    public async loadLevel(levelId: number): Promise<void> {
+        const generation = ++this.loadGeneration;
         this.cancelDeathSequence();
         this.cancelResetTransition();
         this.cancelIntroPan();
@@ -192,8 +181,14 @@ export class Game extends Phaser.Scene {
         this.goalMarker?.destroy();
         this.goalMarker = null;
         this.currentLevel?.destroy();
+        this.currentLevel = null;
 
-        const loaded = LevelLoader.load(this, levelId);
+        const loaded = await LevelLoader.loadAsync(this, levelId);
+        // Ignore stale async load if another level was requested or scene shut down
+        if (generation !== this.loadGeneration || !this.sys.isActive()) {
+            loaded.destroy();
+            return;
+        }
         this.currentLevel = loaded;
 
         if (loaded.goal) {
@@ -466,65 +461,14 @@ export class Game extends Phaser.Scene {
      * Returns the detect() target type(s) under the given world pixel position.
      */
     private getHoveredTypes(worldX: number, worldY: number): string[] {
-        const types: string[] = [];
-        const addType = (t: string) => {
-            if (!types.includes(t)) types.push(t);
-        };
-
-        if (this.goalMarker?.getBounds().contains(worldX, worldY)) {
-            addType('goal');
-        }
-
-        for (const kc of this.keycardEntities) {
-            if (!kc.collected && kc.sprite.getBounds().contains(worldX, worldY)) {
-                addType('key');
-            }
-        }
-
-        for (const door of this.doorEntities) {
-            if (!door.isOpen && door.sprite.getBounds().contains(worldX, worldY)) {
-                addType('door');
-            }
-        }
-
-        if (this.currentLevel) {
-            const tileW = this.currentLevel.map.tileWidth || 64;
-            const tileH = this.currentLevel.map.tileHeight || 64;
-            const col = Math.floor(worldX / tileW);
-            const row = Math.floor(worldY / tileH);
-            const solidSet = new Set(this.currentLevel.solidGids);
-
-            for (const layer of this.currentLevel.collidingLayers) {
-                const tile = layer.getTileAt?.(col, row);
-                if (!tile || tile.index < 0) continue;
-
-                if (
-                    solidSet.has(tile.index) ||
-                    this.currentLevel.rampLeftGids.has(tile.index) ||
-                    this.currentLevel.rampRightGids.has(tile.index) ||
-                    this.currentLevel.ceilingRampLeftGids.has(tile.index) ||
-                    this.currentLevel.ceilingRampRightGids.has(tile.index)
-                ) {
-                    addType('ground');
-                } else if (this.currentLevel.oneWayGids?.has(tile.index)) {
-                    addType('platform');
-                    addType('ground');
-                } else if (
-                    this.currentLevel.glassGids?.has(tile.index) &&
-                    tile.visible !== false
-                ) {
-                    addType('glass');
-                    addType('platform');
-                    addType('ground');
-                } else if (this.currentLevel.jumpPadGids?.has(tile.index)) {
-                    addType('jump-pad');
-                } else if (this.currentLevel.dangerGids?.has(tile.index)) {
-                    addType('danger');
-                }
-            }
-        }
-
-        return types;
+        return getHoveredTypesAt(
+            this.currentLevel,
+            worldX,
+            worldY,
+            this.goalMarker,
+            this.keycardEntities,
+            this.doorEntities
+        );
     }
 
     /**
@@ -609,8 +553,10 @@ export class Game extends Phaser.Scene {
      */
     update(time: number, delta: number) {
         this.parallaxBg?.update();
-        this.animateWorldKeycards(time);
-        this.updateGoalTeleportEffect(delta);
+        updateKeycardBob(this.keycardEntities, time);
+        if (!this.isPaused) {
+            updateGoalTeleportBars(this.goalTeleportBars, delta);
+        }
         this.glassPlatforms?.update(delta, this.isSimulating, this.isPaused);
         this.jumpPads?.update(delta, this.isPaused);
         if (!this.isSimulating || !this.player) return;
@@ -628,134 +574,28 @@ export class Game extends Phaser.Scene {
      */
     private spawnGoalTeleportEffect(goalX: number, goalY: number): void {
         this.destroyGoalTeleportEffect();
-        if (!this.add?.rectangle) return;
-
-        const barCount = 4;
-        const barWidth = 48;
-        const barHeight = 6;
-        const baseY = goalY + 22;
-        const riseHeight = 72;
-
-        for (let i = 0; i < barCount; i++) {
-            const progress = i / barCount;
-            const rect = this.add
-                .rectangle(
-                    Math.round(goalX),
-                    Math.round(baseY - progress * riseHeight),
-                    barWidth,
-                    barHeight,
-                    0x38bdf8,
-                    1
-                )
-                .setStrokeStyle(2, 0xffffff, 1)
-                .setOrigin(0.5, 0.5)
-                .setDepth(6);
-
-            this.goalTeleportBars.push({
-                rect,
-                baseY,
-                riseHeight,
-                progress,
-            });
-        }
-    }
-
-    private updateGoalTeleportEffect(delta: number): void {
-        if (this.goalTeleportBars.length === 0 || this.isPaused) return;
-
-        const cycleMs = 1400;
-        const step = delta / cycleMs;
-
-        for (const bar of this.goalTeleportBars) {
-            bar.progress = (bar.progress + step) % 1;
-            bar.rect.setY(Math.round(bar.baseY - bar.progress * bar.riseHeight));
-            bar.rect.setAlpha(
-                bar.progress > 0.8 ? (1 - bar.progress) / 0.2 : 1
-            );
-        }
+        this.goalTeleportBars = spawnGoalTeleportBars(this, goalX, goalY);
     }
 
     private destroyGoalTeleportEffect(): void {
-        for (const bar of this.goalTeleportBars) {
-            bar.rect.destroy();
-        }
+        destroyGoalTeleportBars(this.goalTeleportBars);
         this.goalTeleportBars = [];
     }
 
     private spawnLevelInteractables(loaded: LoadedLevel): void {
-        for (const kc of loaded.keycards) {
-            const sprite = this.add
-                .image(kc.x, kc.y, 'keycard')
-                .setOrigin(0.5, 0.5)
-                .setDepth(6);
-            this.keycardEntities.push({
-                sprite,
-                baseY: kc.y,
-                collected: false,
-            });
-        }
-
-        for (const door of loaded.doors) {
-            const sprite = this.physics.add
-                .staticImage(door.x, door.y, 'door-closed')
-                .setOrigin(0.5, 0.5)
-                .setDepth(4);
-            sprite.refreshBody();
-
-            const entity: DoorEntity = {
-                sprite,
-                collider: null as unknown as Phaser.Physics.Arcade.Collider,
-                isOpen: false,
-            };
-
-            // Block while the door is closed; once unlocked with a keycard it stays open
-            entity.collider = this.physics.add.collider(
-                this.player,
-                sprite,
-                undefined,
-                () => !entity.isOpen,
-                this
-            );
-
-            this.doorEntities.push(entity);
-        }
+        const spawned = spawnLevelInteractables(this, this.player, loaded);
+        this.keycardEntities = spawned.keycards;
+        this.doorEntities = spawned.doors;
     }
 
     private destroyLevelInteractables(): void {
-        for (const kc of this.keycardEntities) {
-            kc.sprite.destroy();
-        }
+        destroyLevelInteractables(this.keycardEntities, this.doorEntities);
         this.keycardEntities = [];
-
-        for (const door of this.doorEntities) {
-            door.collider.destroy();
-            door.sprite.destroy();
-        }
         this.doorEntities = [];
     }
 
     private resetLevelInteractables(): void {
-        for (const kc of this.keycardEntities) {
-            kc.collected = false;
-            kc.sprite.setVisible(true);
-            kc.sprite.setY(kc.baseY);
-        }
-
-        for (const door of this.doorEntities) {
-            door.isOpen = false;
-            door.sprite.setTexture('door-closed');
-            const body = door.sprite.body as Phaser.Physics.Arcade.StaticBody | null;
-            if (body) {
-                body.enable = true;
-            }
-        }
-    }
-
-    private animateWorldKeycards(time: number): void {
-        for (const kc of this.keycardEntities) {
-            if (kc.collected) continue;
-            kc.sprite.setY(kc.baseY + Math.sin(time / 350) * 6);
-        }
+        resetLevelInteractables(this.keycardEntities, this.doorEntities);
     }
 
     private checkKeycardPickups(): void {
@@ -950,75 +790,7 @@ export class Game extends Phaser.Scene {
      * Checks whether the player's hitbox overlaps any 'danger' tile on a colliding layer.
      */
     private isTouchingDangerTile(): boolean {
-        if (
-            !this.player ||
-            !this.currentLevel ||
-            this.currentLevel.dangerGids.size === 0
-        ) {
-            return false;
-        }
-
-        const body = this.player.body as Phaser.Physics.Arcade.Body | null;
-        let left: number;
-        let top: number;
-        let width: number;
-        let height: number;
-
-        if (body) {
-            left = body.position.x;
-            top = body.position.y;
-            width = body.width;
-            height = body.height;
-        } else {
-            const bounds = this.player.getBounds();
-            left = bounds.left;
-            top = bounds.top;
-            width = bounds.width;
-            height = bounds.height;
-        }
-
-        const right = left + width;
-        const bottom = top + height;
-        // Extend hitbox slightly above the tile so walking over flush ground danger
-        // tiles kills the player, while insetting the sides and bottom so danger tiles
-        // placed on diagonal ramp corners cannot clip through and kill from underneath.
-        const topExtend = 2;
-        const sideInset = 6;
-        const bottomInset = 6;
-
-        for (const layer of this.currentLevel.collidingLayers) {
-            const tiles = layer.getTilesWithinWorldXY(
-                left,
-                top,
-                width,
-                height + topExtend,
-                {
-                    isNotEmpty: true,
-                }
-            );
-
-            for (const tile of tiles) {
-                if (!this.currentLevel.dangerGids.has(tile.index)) {
-                    continue;
-                }
-
-                const tileLeft = tile.getLeft() + sideInset;
-                const tileRight = tile.getRight() - sideInset;
-                const tileTop = tile.getTop() - topExtend;
-                const tileBottom = tile.getBottom() - bottomInset;
-
-                if (
-                    right > tileLeft &&
-                    left < tileRight &&
-                    bottom > tileTop &&
-                    top < tileBottom
-                ) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return isPlayerTouchingDangerTile(this.player, this.currentLevel);
     }
 
     private checkDangerTouched(): boolean {
@@ -1342,7 +1114,7 @@ export class Game extends Phaser.Scene {
         this.time.paused = false;
         this.codeRunner.stop();
         this.hud.reset();
-        this.loadLevel(levelId);
+        void this.loadLevel(levelId);
         EventBus.emit('code-stopped');
     }
 }

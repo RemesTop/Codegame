@@ -1,5 +1,5 @@
-import { LevelDefinition } from "./game/Levels/levels";
-import { formatElapsedTime, readBestTime } from "./storage";
+import { LevelDefinition } from "../game/Levels/levels";
+import { formatElapsedTime, readBestTime } from "../storage";
 
 interface LevelSelectProps {
     levels: LevelDefinition[];

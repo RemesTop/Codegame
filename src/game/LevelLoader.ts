@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import {
     getLevelDefinition,
     LevelDefinition,
+    loadLevelMapData,
     TiledLayerJson,
     TiledProperty,
     TILESETS,
@@ -194,13 +195,25 @@ export class LevelLoader {
     }
 
     /**
-     * Instantiates the requested level, builds tilemap layers, applies solid tile
-     * collision flags, configures world/camera bounds, and returns the LoadedLevel handle.
+     * Instantiates the requested level synchronously when `mapData` is inline.
      */
     static load(scene: Phaser.Scene, levelId: number): LoadedLevel {
         return LevelLoader.loadDefinition(
             scene,
             getLevelDefinition(levelId),
+            `level-map-${levelId}`
+        );
+    }
+
+    /**
+     * Lazily fetches the level's Tiled JSON chunk (if not cached yet) and instantiates it.
+     */
+    static async loadAsync(scene: Phaser.Scene, levelId: number): Promise<LoadedLevel> {
+        const definition = getLevelDefinition(levelId);
+        const mapData = await loadLevelMapData(levelId);
+        return LevelLoader.loadDefinition(
+            scene,
+            { ...definition, mapData },
             `level-map-${levelId}`
         );
     }
@@ -213,6 +226,11 @@ export class LevelLoader {
         definition: LevelDefinition,
         cacheKey: string = `level-map-${definition.id}`
     ): LoadedLevel {
+        if (!definition.mapData) {
+            throw new Error(
+                `Level ${definition.id} has no inline mapData; use LevelLoader.loadAsync() instead.`
+            );
+        }
 
         if (scene.cache.tilemap.exists(cacheKey)) {
             scene.cache.tilemap.remove(cacheKey);

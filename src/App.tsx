@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { IRefPhaserGame, PhaserGame } from './PhaserGame';
 import { Editor } from './Editor';
-import { Instructions } from './Instructions';
-import { LevelInstructions } from './LevelInstructions';
-import { LevelSelect } from './LevelSelect';
-import MainMenu from './MainMenu';
+import { Instructions } from './menu/Instructions';
+import { LevelInstructions } from './menu/LevelInstructions';
+import { LevelSelect } from './menu/LevelSelect';
+import MainMenu from './menu/MainMenu';
 import { EventBus } from './game/EventBus';
 import {
     AppPage,

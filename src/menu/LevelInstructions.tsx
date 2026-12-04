@@ -1,4 +1,4 @@
-import { LEVELS } from './game/Levels/levels';
+import { LEVELS } from '../game/Levels/levels';
 import {
     AngleCompass,
     CodeExample,

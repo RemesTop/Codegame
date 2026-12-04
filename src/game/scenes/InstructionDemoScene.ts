@@ -8,6 +8,21 @@ import { ParallaxBackground } from '../ParallaxBackground';
 import { Player } from '../Player';
 import { DetectObjectTarget, pixelsToUnits, Raycaster } from '../Raycaster';
 import { TilemapCollider } from '../TilemapCollider';
+import {
+    destroyGoalTeleportBars,
+    destroyLevelInteractables,
+    DoorEntity,
+    getHoveredTypesAt,
+    isPlayerTouchingDangerTile,
+    KeycardEntity,
+    preloadWorldAssets,
+    resetLevelInteractables,
+    spawnGoalTeleportBars,
+    spawnLevelInteractables,
+    TeleportBeamBar,
+    updateGoalTeleportBars,
+    updateKeycardBob,
+} from '../WorldHelpers';
 
 export const DEMO_COLS = 14;
 export const DEMO_ROWS = 8;
@@ -24,25 +39,6 @@ export interface DemoHoverInfo {
 export interface InstructionDemoCallbacks {
     onHoverChange?: (hover: DemoHoverInfo | null) => void;
     onSignalKeyState?: (pressed: boolean) => void;
-}
-
-interface TeleportBeamBar {
-    rect: Phaser.GameObjects.Rectangle;
-    baseY: number;
-    riseHeight: number;
-    progress: number;
-}
-
-interface KeycardEntity {
-    sprite: Phaser.GameObjects.Image;
-    baseY: number;
-    collected: boolean;
-}
-
-interface DoorEntity {
-    sprite: Phaser.Physics.Arcade.Image;
-    collider: Phaser.Physics.Arcade.Collider;
-    isOpen: boolean;
 }
 
 // 1-based Tiled GIDs for TilesetV1 (gid = localIndex + 1)
@@ -315,16 +311,7 @@ export class InstructionDemoScene extends Phaser.Scene {
     }
 
     preload(): void {
-        this.load.setPath('assets');
-        this.load.image('bg-sky', 'bg_neon_SKY.png');
-        this.load.image('bg-city', 'bg_blue_CITY.png');
-        this.load.image('keycard', 'keycard1.png');
-        this.load.image('door-closed', 'Locked-door-1.png');
-        this.load.image('door-open', 'Locked-door-2.png');
-        this.load.image('goal-teleport', 'teleport1.png');
-        Player.preload(this);
-        LevelLoader.preload(this);
-        JumpPadManager.preload(this);
+        preloadWorldAssets(this);
     }
 
     create(): void {
@@ -374,52 +361,14 @@ export class InstructionDemoScene extends Phaser.Scene {
     }
 
     private getHoverTypesAt(worldX: number, worldY: number): string[] {
-        const types: string[] = [];
-        const addType = (t: string) => {
-            if (!types.includes(t)) types.push(t);
-        };
-
-        if (this.goalMarker?.getBounds().contains(worldX, worldY)) {
-            addType('goal');
-        }
-        for (const kc of this.keycardEntities) {
-            if (!kc.collected && kc.sprite.getBounds().contains(worldX, worldY)) {
-                addType('key');
-            }
-        }
-        for (const door of this.doorEntities) {
-            if (!door.isOpen && door.sprite.getBounds().contains(worldX, worldY)) {
-                addType('door');
-            }
-        }
-
-        if (this.currentLevel) {
-            const col = Math.floor(worldX / DEMO_TILE_SIZE);
-            const row = Math.floor(worldY / DEMO_TILE_SIZE);
-            const solidSet = new Set(this.currentLevel.solidGids);
-            for (const layer of this.currentLevel.collidingLayers) {
-                const tile = layer.getTileAt(col, row);
-                if (!tile || tile.index < 0) continue;
-                if (solidSet.has(tile.index)) {
-                    addType('ground');
-                } else if (this.currentLevel.oneWayGids.has(tile.index)) {
-                    addType('platform');
-                    addType('ground');
-                } else if (
-                    this.currentLevel.glassGids.has(tile.index) &&
-                    tile.visible !== false
-                ) {
-                    addType('glass');
-                    addType('platform');
-                    addType('ground');
-                } else if (this.currentLevel.jumpPadGids.has(tile.index)) {
-                    addType('jump-pad');
-                } else if (this.currentLevel.dangerGids.has(tile.index)) {
-                    addType('danger');
-                }
-            }
-        }
-        return types;
+        return getHoveredTypesAt(
+            this.currentLevel,
+            worldX,
+            worldY,
+            this.goalMarker,
+            this.keycardEntities,
+            this.doorEntities
+        );
     }
 
     private getPlayerUnitsPosition(): { x: number; y: number } {
@@ -441,14 +390,10 @@ export class InstructionDemoScene extends Phaser.Scene {
         this.jumpPads?.destroy();
         this.jumpPads = null;
 
-        for (const kc of this.keycardEntities) kc.sprite.destroy();
+        destroyLevelInteractables(this.keycardEntities, this.doorEntities);
         this.keycardEntities = [];
-        for (const door of this.doorEntities) {
-            door.collider.destroy();
-            door.sprite.destroy();
-        }
         this.doorEntities = [];
-        for (const bar of this.goalTeleportBars) bar.rect.destroy();
+        destroyGoalTeleportBars(this.goalTeleportBars);
         this.goalTeleportBars = [];
         this.goalMarker?.destroy();
         this.goalMarker = null;
@@ -479,7 +424,7 @@ export class InstructionDemoScene extends Phaser.Scene {
                 .setOrigin(0.5, 0.5)
                 .setScale(2)
                 .setDepth(5);
-            this.spawnGoalTeleportBars(loaded.goal.x, loaded.goal.y);
+            this.goalTeleportBars = spawnGoalTeleportBars(this, loaded.goal.x, loaded.goal.y);
         }
 
         if (!this.player) {
@@ -514,71 +459,15 @@ export class InstructionDemoScene extends Phaser.Scene {
         this.startLoopCycle();
     }
 
-    private spawnGoalTeleportBars(goalX: number, goalY: number): void {
-        const barCount = 4;
-        const baseY = goalY + 22;
-        const riseHeight = 72;
-        for (let i = 0; i < barCount; i++) {
-            const progress = i / barCount;
-            const rect = this.add
-                .rectangle(
-                    Math.round(goalX),
-                    Math.round(baseY - progress * riseHeight),
-                    48,
-                    6,
-                    0x38bdf8,
-                    1
-                )
-                .setStrokeStyle(2, 0xffffff, 1)
-                .setOrigin(0.5, 0.5)
-                .setDepth(6);
-            this.goalTeleportBars.push({ rect, baseY, riseHeight, progress });
-        }
-    }
-
     private spawnInteractables(loaded: LoadedLevel): void {
         if (!this.player) return;
-        for (const kc of loaded.keycards) {
-            const sprite = this.add
-                .image(kc.x, kc.y, 'keycard')
-                .setOrigin(0.5, 0.5)
-                .setDepth(6);
-            this.keycardEntities.push({ sprite, baseY: kc.y, collected: false });
-        }
-        for (const door of loaded.doors) {
-            const sprite = this.physics.add
-                .staticImage(door.x, door.y, 'door-closed')
-                .setOrigin(0.5, 0.5)
-                .setDepth(4);
-            sprite.refreshBody();
-            const entity: DoorEntity = {
-                sprite,
-                collider: null as unknown as Phaser.Physics.Arcade.Collider,
-                isOpen: false,
-            };
-            entity.collider = this.physics.add.collider(
-                this.player,
-                sprite,
-                undefined,
-                () => !entity.isOpen,
-                this
-            );
-            this.doorEntities.push(entity);
-        }
+        const spawned = spawnLevelInteractables(this, this.player, loaded);
+        this.keycardEntities = spawned.keycards;
+        this.doorEntities = spawned.doors;
     }
 
     private resetInteractables(): void {
-        for (const kc of this.keycardEntities) {
-            kc.collected = false;
-            kc.sprite.setVisible(true);
-            kc.sprite.setY(kc.baseY);
-        }
-        for (const door of this.doorEntities) {
-            door.isOpen = false;
-            door.sprite.setTexture('door-closed');
-            const body = door.sprite.body as Phaser.Physics.Arcade.StaticBody | null;
-            if (body) body.enable = true;
-        }
+        resetLevelInteractables(this.keycardEntities, this.doorEntities);
     }
 
     private clearScenarioTimers(): void {
@@ -771,40 +660,7 @@ export class InstructionDemoScene extends Phaser.Scene {
     }
 
     private isTouchingDangerTile(): boolean {
-        const body = this.player?.body as Phaser.Physics.Arcade.Body | null;
-        if (!body || !this.currentLevel || this.currentLevel.dangerGids.size === 0) {
-            return false;
-        }
-
-        const left = body.position.x;
-        const top = body.position.y;
-        const right = left + body.width;
-        const bottom = top + body.height;
-        const topExtend = 2;
-        const sideInset = 6;
-        const bottomInset = 6;
-
-        for (const layer of this.currentLevel.collidingLayers) {
-            const tiles = layer.getTilesWithinWorldXY(
-                left,
-                top,
-                body.width,
-                body.height + topExtend,
-                { isNotEmpty: true }
-            );
-            for (const tile of tiles) {
-                if (!this.currentLevel.dangerGids.has(tile.index)) continue;
-                if (
-                    right > tile.getLeft() + sideInset &&
-                    left < tile.getRight() - sideInset &&
-                    bottom > tile.getTop() - topExtend &&
-                    top < tile.getBottom() - bottomInset
-                ) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return isPlayerTouchingDangerTile(this.player, this.currentLevel);
     }
 
     private getDetectObjects(): DetectObjectTarget[] {
@@ -861,20 +717,8 @@ export class InstructionDemoScene extends Phaser.Scene {
 
     update(time: number, delta: number): void {
         this.parallaxBg?.update();
-
-        for (const kc of this.keycardEntities) {
-            if (!kc.collected) {
-                kc.sprite.setY(kc.baseY + Math.sin(time / 350) * 6);
-            }
-        }
-
-        const cycleMs = 1400;
-        const step = delta / cycleMs;
-        for (const bar of this.goalTeleportBars) {
-            bar.progress = (bar.progress + step) % 1;
-            bar.rect.setY(Math.round(bar.baseY - bar.progress * bar.riseHeight));
-            bar.rect.setAlpha(bar.progress > 0.8 ? (1 - bar.progress) / 0.2 : 1);
-        }
+        updateKeycardBob(this.keycardEntities, time);
+        updateGoalTeleportBars(this.goalTeleportBars, delta);
 
         this.glassPlatforms?.update(delta, true, false);
         this.jumpPads?.update(delta, false);
