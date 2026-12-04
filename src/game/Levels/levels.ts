@@ -438,23 +438,33 @@ export function getLevelIdFromUrl(): number {
 export type AppPage = 'menu' | 'game' | 'levels' | 'instructions';
 
 /**
- * Reads the active page from the `?page=` URL query parameter.
+ * Determines the initial page from the URL:
+ * - `?level=<valid>` opens directly into that level (`'game'`).
+ * - Otherwise opens the main menu (`'menu'`).
  */
 export function getPageFromUrl(): AppPage {
     if (typeof window === 'undefined') {
         return 'game';
     }
 
-    const raw = new URLSearchParams(window.location.search).get('page');
-    if (raw === 'levels') return 'levels';
-    if (raw === 'game') return 'game';
-    if (raw === 'instructions') return 'instructions';
+    const rawLevel = new URLSearchParams(window.location.search).get('level');
+    if (rawLevel !== null && rawLevel.trim() !== '') {
+        const parsed = Number(rawLevel);
+        if (
+            Number.isInteger(parsed) &&
+            LEVELS.some((entry) => entry.id === parsed)
+        ) {
+            return 'game';
+        }
+    }
+
     return 'menu';
 }
 
 /**
- * Updates the browser address bar with `?level=<levelId>` (and optional `page=levels`)
- * without reloading the page.
+ * Keeps the address bar clean:
+ * - In-game (`'game'`): `?level=<levelId>`
+ * - Menu / other screens: `/` (no query params)
  */
 export function setLevelIdInUrl(
     levelId: number,
@@ -466,14 +476,17 @@ export function setLevelIdInUrl(
     }
 
     const url = new URL(window.location.href);
-    const nextLevel = String(levelId);
-    const nextPage = page;
+    const nextLevel = page === 'game' ? String(levelId) : null;
     const alreadyMatches =
         url.searchParams.get('level') === nextLevel &&
-        url.searchParams.get('page') === nextPage;
+        !url.searchParams.has('page');
 
-    url.searchParams.set('level', nextLevel);
-    url.searchParams.set('page', nextPage);
+    url.searchParams.delete('page');
+    if (nextLevel !== null) {
+        url.searchParams.set('level', nextLevel);
+    } else {
+        url.searchParams.delete('level');
+    }
 
     if (replace || alreadyMatches) {
         window.history.replaceState({ levelId, page }, '', url.toString());

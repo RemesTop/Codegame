@@ -174,9 +174,6 @@ export function Instructions({ onBack }: InstructionsProps) {
                     </div>
                 </details>
 
-                <p className="instructions-note">
-                    Your code and best times are saved in this browser, per level.
-                </p>
             </div>
         </main>
     );

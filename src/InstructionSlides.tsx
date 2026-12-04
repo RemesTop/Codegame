@@ -278,10 +278,17 @@ export function InstructionSlides() {
                             role="tab"
                             aria-selected={isActive}
                             aria-label={`Slide ${i + 1}: ${s.title}`}
-                            className={`slideshow-dot ${isActive ? 'active' : ''
-                                }`}
+                            className={`slideshow-dot ${isActive ? 'active' : ''}`}
                             onClick={() => setIndex(i)}
-                        />
+                        >
+                            <svg
+                                viewBox="0 0 24 13"
+                                className="slideshow-dot-hex"
+                                aria-hidden="true"
+                            >
+                                <polygon points="5,1.2 19,1.2 22.8,6.5 19,11.8 5,11.8 1.2,6.5" />
+                            </svg>
+                        </button>
                     );
                 })}
             </div>

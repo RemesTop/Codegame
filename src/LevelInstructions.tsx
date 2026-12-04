@@ -364,7 +364,7 @@ export function LevelInstructions({
         <div className="editor-instructions">
             <div className="editor-instructions-header">
                 <div className="editor-instructions-title-row">
-                    <h2>Instructions</h2>
+                    <h2>Help</h2>
                     <button
                         className="button btn-secondary editor-instructions-close"
                         onClick={onClose}

@@ -14,16 +14,7 @@ import {
     LEVELS,
     setLevelIdInUrl,
 } from './game/Levels/levels';
-import { useBestTime, useSavedCode } from './storage';
-
-function formatElapsedTime(ms: number): string {
-    const clampedMs = Math.max(0, Math.floor(ms));
-    const totalSeconds = Math.floor(clampedMs / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    const hundredths = Math.floor((clampedMs % 1000) / 10);
-    return `${minutes}:${String(seconds).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
-}
+import { formatElapsedTime, useBestTime, useSavedCode } from './storage';
 
 function App() {
     const phaserRef = useRef<IRefPhaserGame | null>(null);
@@ -485,124 +476,124 @@ function App() {
                                         setShowInstructionsPane(false);
                                     }
                                 }}
-                                aria-label="Toggle instructions"
+                                aria-label="Toggle help"
                                 aria-pressed={showInstructionsPane}
                                 title={
                                     showInstructionsPane
                                         ? 'Back to code'
-                                        : 'Instructions'
+                                        : 'Help'
                                 }
                             >
-                                <svg
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-hidden="true"
-                                >
-                                    <circle cx="12" cy="12" r="10" />
-                                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                                    <line x1="12" y1="17" x2="12.01" y2="17" />
-                                </svg>
-                            </button>
-                            <button
-                                className="button btn-toolbar-icon btn-reset"
-                                onClick={() => setShowConfirm(true)}
-                                disabled={isRunning}
-                                aria-label="Reset code"
-                                title="Reset code"
+                            <svg
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
                             >
-                                <svg
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-hidden="true"
-                                >
-                                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                                    <path d="M3 3v5h5" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="editor-content">
-                        <div
-                            className="editor-monaco-wrap"
-                            style={{
-                                display: showInstructionsPane
-                                    ? 'none'
-                                    : 'block',
-                            }}
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                                <line x1="12" y1="17" x2="12.01" y2="17" />
+                            </svg>
+                        </button>
+                        <button
+                            className="button btn-toolbar-icon btn-reset"
+                            onClick={() => setShowConfirm(true)}
+                            disabled={isRunning}
+                            aria-label="Reset code"
+                            title="Reset code"
                         >
-                            <Editor
-                                defaultValue={code}
-                                value={code}
-                                onChange={setCode}
-                            />
-                        </div>
-                        {showInstructionsPane && (
-                            <LevelInstructions
-                                currentLevelId={currentLevelId}
-                                selectedLevelId={selectedInstructionLevelId}
-                                onSelectLevel={setSelectedInstructionLevelId}
-                                onClose={() => setShowInstructionsPane(false)}
-                            />
-                        )}
-                        {showConfirm && (
-                            <div
-                                className="modal-overlay"
-                                onClick={() => setShowConfirm(false)}
+                            <svg
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
                             >
-                                <div
-                                    className="modal"
-                                    onClick={(e) => e.stopPropagation()}
-                                >
-                                    <p>
-                                        Are you sure you want to reset the
-                                        editor back to the starter code?
-                                    </p>
-                                    <div className="modal-actions">
-                                        <button
-                                            className="button btn-secondary"
-                                            onClick={() =>
-                                                setShowConfirm(false)
-                                            }
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            className="button btn-danger"
-                                            onClick={() => {
-                                                setCode(
-                                                    currentLevel.starterCode,
-                                                );
-                                                setShowConfirm(false);
-                                            }}
-                                        >
-                                            Reset
-                                        </button>
-                                    </div>
+                                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                                <path d="M3 3v5h5" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div className="editor-content">
+                    <div
+                        className="editor-monaco-wrap"
+                        style={{
+                            display: showInstructionsPane
+                                ? 'none'
+                                : 'block',
+                        }}
+                    >
+                        <Editor
+                            defaultValue={code}
+                            value={code}
+                            onChange={setCode}
+                        />
+                    </div>
+                    {showInstructionsPane && (
+                        <LevelInstructions
+                            currentLevelId={currentLevelId}
+                            selectedLevelId={selectedInstructionLevelId}
+                            onSelectLevel={setSelectedInstructionLevelId}
+                            onClose={() => setShowInstructionsPane(false)}
+                        />
+                    )}
+                    {showConfirm && (
+                        <div
+                            className="modal-overlay"
+                            onClick={() => setShowConfirm(false)}
+                        >
+                            <div
+                                className="modal"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <p>
+                                    Are you sure you want to reset the
+                                    editor back to the starter code?
+                                </p>
+                                <div className="modal-actions">
+                                    <button
+                                        className="button btn-secondary"
+                                        onClick={() =>
+                                            setShowConfirm(false)
+                                        }
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        className="button btn-danger"
+                                        onClick={() => {
+                                            setCode(
+                                                currentLevel.starterCode,
+                                            );
+                                            setShowConfirm(false);
+                                        }}
+                                    >
+                                        Reset
+                                    </button>
                                 </div>
                             </div>
-                        )}
-                    </div>
-
-                    {errorMessage && (
-                        <div className="error-banner">
-                            <strong>Error:</strong> {errorMessage}
                         </div>
                     )}
                 </div>
+
+                {errorMessage && (
+                    <div className="error-banner">
+                        <strong>Error:</strong> {errorMessage}
+                    </div>
+                )}
             </div>
+        </div >
         </>
     );
 }
