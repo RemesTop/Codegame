@@ -4,7 +4,12 @@ import { GameHUD } from '../GameHUD';
 import { CodeRunner, RobotAPI } from '../CodeRunner';
 import { Player } from '../Player';
 import { LevelLoader, LoadedLevel } from '../LevelLoader';
-import { getLevelIdFromUrl } from '../Levels/levels';
+import {
+    getLevelDefinition,
+    getLevelIdFromUrl,
+    loadLevelMapData,
+    TiledMapJson,
+} from '../Levels/levels';
 import { TilemapCollider } from '../TilemapCollider';
 import { GlassPlatformManager } from '../GlassPlatformManager';
 import { JumpPadManager } from '../JumpPadManager';
@@ -57,6 +62,8 @@ export class Game extends Phaser.Scene {
     private isPaused: boolean = false;
     private resumeAsSimulating: boolean = false;
     private loadGeneration: number = 0;
+    private isLoadingLevel: boolean = false;
+    private pendingRunCode: string | null = null;
 
     // --- Sub-components ---
     private hud!: GameHUD;
@@ -109,7 +116,7 @@ export class Game extends Phaser.Scene {
             this,
             api,
             () => this.hud.evaluateTrackedVariables(),
-                (isSleeping: boolean) => this.player?.setSleeping(isSleeping),
+            (isSleeping: boolean) => this.player?.setSleeping(isSleeping),
             (isStunned: boolean) => this.player?.setStunned(isStunned)
         );
 
@@ -164,6 +171,9 @@ export class Game extends Phaser.Scene {
      */
     public async loadLevel(levelId: number): Promise<void> {
         const generation = ++this.loadGeneration;
+        this.isLoadingLevel = true;
+        this.pendingRunCode = null;
+        this.freezeSimulation();
         this.cancelDeathSequence();
         this.cancelResetTransition();
         this.cancelIntroPan();
@@ -183,12 +193,30 @@ export class Game extends Phaser.Scene {
         this.currentLevel?.destroy();
         this.currentLevel = null;
 
-        const loaded = await LevelLoader.loadAsync(this, levelId);
-        // Ignore stale async load if another level was requested or scene shut down
-        if (generation !== this.loadGeneration || !this.sys.isActive()) {
-            loaded.destroy();
+        let mapData: TiledMapJson;
+        try {
+            mapData = await loadLevelMapData(levelId);
+        } catch (err) {
+            if (generation === this.loadGeneration && this.sys.isActive()) {
+                this.isLoadingLevel = false;
+                this.pendingRunCode = null;
+                const msg = err instanceof Error ? err.message : String(err);
+                EventBus.emit('code-error', `Failed to load Level ${levelId}: ${msg}`);
+            }
             return;
         }
+
+        // Check generation before instantiating so stale loads cannot mutate shared physics/camera bounds
+        if (generation !== this.loadGeneration || !this.sys.isActive()) {
+            return;
+        }
+
+        const definition = getLevelDefinition(levelId);
+        const loaded = LevelLoader.loadDefinition(
+            this,
+            { ...definition, mapData },
+            `level-map-${levelId}`
+        );
         this.currentLevel = loaded;
 
         if (loaded.goal) {
@@ -230,11 +258,21 @@ export class Game extends Phaser.Scene {
         // Keep player and game logic frozen until Run is pressed
         this.freezeSimulation();
 
-        // Play a one-time overview camera pan across the level
-        this.playLevelIntroPan(loaded.spawn);
-
         // Sync parallax background bounds and initial scroll position with the loaded level
         this.parallaxBg?.configureForCamera();
+
+        this.isLoadingLevel = false;
+
+        // If Run was pressed while the level JSON was still loading, start it now
+        if (this.pendingRunCode !== null) {
+            const queuedCode = this.pendingRunCode;
+            this.pendingRunCode = null;
+            this.handleRunCode(queuedCode);
+            return;
+        }
+
+        // Play a one-time overview camera pan across the level
+        this.playLevelIntroPan(loaded.spawn);
     }
 
     /**
@@ -999,9 +1037,11 @@ export class Game extends Phaser.Scene {
         this.glassPlatforms?.reset();
         this.jumpPads?.reset();
         this.resetLevelInteractables();
-        this.player.reset();
-        this.hud.reset();
-        this.cameras.main.centerOn(this.player.x, this.player.y);
+        this.hud?.reset();
+        if (this.player) {
+            this.player.reset();
+            this.cameras.main.centerOn(this.player.x, this.player.y);
+        }
         this.parallaxBg?.update();
     }
 
@@ -1036,6 +1076,11 @@ export class Game extends Phaser.Scene {
 
     private handleRunCode(rawCode: string) {
         if (this.isPaused) return;
+        if (this.isLoadingLevel) {
+            this.pendingRunCode = rawCode;
+            return;
+        }
+        if (!this.currentLevel || !this.player) return;
         this.cancelDeathSequence();
         this.cancelResetTransition();
         this.cancelIntroPan();
@@ -1053,6 +1098,7 @@ export class Game extends Phaser.Scene {
     }
 
     private handleStopCode(skipTransition: boolean = false) {
+        this.pendingRunCode = null;
         const shouldAnimate =
             !skipTransition &&
             !this.isResetting &&
