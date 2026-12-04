@@ -48,11 +48,20 @@ export function useSavedCode(levelId: number, starterCode: string) {
     return [activeCode, setCode] as const;
 }
 
+export function formatElapsedTime(ms: number): string {
+    const clampedMs = Math.max(0, Math.floor(ms));
+    const totalSeconds = Math.floor(clampedMs / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const hundredths = Math.floor((clampedMs % 1000) / 10);
+    return `${minutes}:${String(seconds).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
+}
+
 function bestTimeKey(levelId: number): string {
     return `best-time-lvl-${levelId}`;
 }
 
-function readBestTime(levelId: number): number | null {
+export function readBestTime(levelId: number): number | null {
     try {
         const raw = localStorage.getItem(bestTimeKey(levelId));
         if (raw === null) return null;

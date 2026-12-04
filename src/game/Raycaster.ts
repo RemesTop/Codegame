@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { LoadedLevel } from './LevelLoader';
 
-export type DetectTargetType = 'any' | 'ground' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string;
+export type DetectTargetType = 'any' | 'ground' | 'wall' | 'solid' | 'platform' | 'glass' | 'jump-pad' | 'goal' | 'danger' | 'key' | 'door' | string;
 
 /** Number of player-facing coordinate and distance units per tile (1 tile = 10 units). */
 export const UNITS_PER_TILE = 10;
@@ -529,9 +529,16 @@ export class Raycaster {
                 return hasDistanceLimit ? false : undefined;
             }
 
+            // 'wall' and 'solid' are friendly aliases for blocking things: solid tiles,
+            // ramps, level edges (all reported as 'ground') and closed doors.
+            // They intentionally do NOT match one-way or glass platforms, which the
+            // robot can jump through. This keeps detect() in line with isTouching('wall').
+            const isWallAlias = normalizedType === 'wall' || normalizedType === 'solid';
+
             const matchesType =
                 normalizedType === 'any' ||
                 hit.type === normalizedType ||
+                (isWallAlias && (hit.type === 'ground' || hit.type === 'door')) ||
                 (normalizedType === 'ground' && (hit.type === 'platform' || hit.type === 'glass')) ||
                 (normalizedType === 'platform' && hit.type === 'glass');
 

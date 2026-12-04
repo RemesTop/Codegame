@@ -1,14 +1,3 @@
-import level1Data from './Level-1.json';
-import level2Data from './Level-2.json';
-import level3Data from './Level-3.json';
-import level4Data from './Level-4.json';
-import level5Data from './Level-5.json';
-import level6Data from './Level-6.json';
-import level7Data from './Level-7.json';
-import level8Data from './Level-8.json';
-import level9Data from './Level-9.json';
-import level10Data from './Level-10.json';
-
 /**
  * Collision shape of a single tile within a 64x64 tileset.
  * Any tile not listed in `tileShapes` defaults to `'solid'`.
@@ -73,7 +62,10 @@ export interface TiledMapJson {
 export interface LevelDefinition {
     id: number;
     name: string;
-    mapData: TiledMapJson;
+    /** Inline Tiled JSON (used by mini demo levels). Main levels lazy-load via `loadMapData`. */
+    mapData?: TiledMapJson;
+    /** Lazy loader for main level JSON chunks. */
+    loadMapData?: () => Promise<TiledMapJson>;
     spawn: {
         x: number;
         y: number;
@@ -82,76 +74,74 @@ export interface LevelDefinition {
 }
 
 const LEVEL_1_STARTER_CODE = `//Javascript
-let counter = 0;
-let direction = 'right';
 
-//Track your own variable in the game HUD
-track(counter);
-track(direction);
+//Standard movement functions
+//moveRight();  Tells the robot to move in a direction
+//moveLeft();
+//jump();       Tells the robot to jump
+//stop();       Tells the robot to stop
+
+//Use sleep() to time actions
+
 
 //Runs once when you press run
 function start() {
     moveRight();
     
     //Pause the function for 1000ms with sleep(1000)
-    sleep(1200);
+    sleep(600);
     jump();
-    sleep(1000);
-    jump();
+    sleep(1400);
+    stop();
     sleep(2000);
 }
 
-//After start() completes, update() function runs every 100ms
-function update() {
-    counter++;
-
-    if (counter < 20) {
-        moveLeft();
-        direction = 'left';
-    } else if (counter < 45) {
-        jump();
-        moveLeft();
-        direction = 'left';
-    }else {
-        stop();
-        direction = 'stopped';
-    }
-}
 `;
 
 const LEVEL_2_STARTER_CODE = `// Level 2
+let counter = 0;
 
-
+//Track your own variable in the game HUD
 //track(something);
+track(counter);
 
 function start() {
     moveRight();
-    sleep(500);    
+    sleep(700);    
     jump();
     sleep(1000);
-    jump();
-    sleep(500);
-
 }
 
+//Runs every 100ms after start() finishes
+//Use this function for repeat actions
 function update(){
-
+    counter++;
+    if (counter > 20) {
+        jump();
+    }
 }
 `;
 
 const LEVEL_3_STARTER_CODE = `// Level 3
 
+let timesShocked = 0;
+
+track(timesShocked);
+
 function start() {
     moveRight();
 }
 
 function update() {
-
+    //Detect a hazard -30 degrees downwards, 2 tiles ahead (1 tile = 10 units)
+    if (detect(-30, 'danger', 20)) {
+        stop();     
+    }
 }
 
 // Force to run this when you press Spacebar
 function signal() {
-
+    timesShocked+=1;
 }
 `;
 
@@ -304,7 +294,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 1,
         name: 'Level 1',
-        mapData: level1Data as TiledMapJson,
+        loadMapData: () => import('./Level-1.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 1088,
             y: 768,
@@ -314,7 +304,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 2,
         name: 'Level 2',
-        mapData: level2Data as TiledMapJson,
+        loadMapData: () => import('./Level-2.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 352,
             y: 1120,
@@ -324,7 +314,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 3,
         name: 'Level 3',
-        mapData: level3Data as TiledMapJson,
+        loadMapData: () => import('./Level-3.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 160,
@@ -334,7 +324,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 4,
         name: 'Level 4',
-        mapData: level4Data as TiledMapJson,
+        loadMapData: () => import('./Level-4.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 1312,
@@ -344,7 +334,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 5,
         name: 'Level 5',
-        mapData: level5Data as TiledMapJson,
+        loadMapData: () => import('./Level-5.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 288,
@@ -354,7 +344,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 6,
         name: 'Level 6',
-        mapData: level6Data as TiledMapJson,
+        loadMapData: () => import('./Level-6.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 288,
@@ -364,7 +354,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 7,
         name: 'Level 7',
-        mapData: level7Data as TiledMapJson,
+        loadMapData: () => import('./Level-7.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 208,
@@ -374,7 +364,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 8,
         name: 'Level 8',
-        mapData: level8Data as TiledMapJson,
+        loadMapData: () => import('./Level-8.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 208,
@@ -384,7 +374,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 9,
         name: 'Level 9',
-        mapData: level9Data as TiledMapJson,
+        loadMapData: () => import('./Level-9.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 208,
@@ -394,7 +384,7 @@ export const LEVELS: LevelDefinition[] = [
     {
         id: 10,
         name: 'Level 10',
-        mapData: level10Data as TiledMapJson,
+        loadMapData: () => import('./Level-10.json').then((m) => m.default as TiledMapJson),
         spawn: {
             x: 96,
             y: 208,
@@ -402,6 +392,29 @@ export const LEVELS: LevelDefinition[] = [
         starterCode: LEVEL_10_STARTER_CODE,
     },
 ];
+
+const loadedMapCache = new Map<number, TiledMapJson>();
+
+/**
+ * Lazily loads and caches the Tiled JSON data for a level ID.
+ */
+export async function loadLevelMapData(levelId: number): Promise<TiledMapJson> {
+    const cached = loadedMapCache.get(levelId);
+    if (cached) return cached;
+
+    const level = getLevelDefinition(levelId);
+    if (level.mapData) {
+        loadedMapCache.set(levelId, level.mapData);
+        return level.mapData;
+    }
+    if (!level.loadMapData) {
+        throw new Error(`Level ${levelId} has neither mapData nor loadMapData.`);
+    }
+
+    const mapData = await level.loadMapData();
+    loadedMapCache.set(levelId, mapData);
+    return mapData;
+}
 
 /**
  * Looks up a level definition by numeric ID.
@@ -440,23 +453,33 @@ export function getLevelIdFromUrl(): number {
 export type AppPage = 'menu' | 'game' | 'levels' | 'instructions';
 
 /**
- * Reads the active page from the `?page=` URL query parameter.
+ * Determines the initial page from the URL:
+ * - `?level=<valid>` opens directly into that level (`'game'`).
+ * - Otherwise opens the main menu (`'menu'`).
  */
 export function getPageFromUrl(): AppPage {
     if (typeof window === 'undefined') {
         return 'game';
     }
 
-    const raw = new URLSearchParams(window.location.search).get('page');
-    if (raw === 'levels') return 'levels';
-    if (raw === 'game') return 'game';
-    if (raw === 'instructions') return 'instructions';
+    const rawLevel = new URLSearchParams(window.location.search).get('level');
+    if (rawLevel !== null && rawLevel.trim() !== '') {
+        const parsed = Number(rawLevel);
+        if (
+            Number.isInteger(parsed) &&
+            LEVELS.some((entry) => entry.id === parsed)
+        ) {
+            return 'game';
+        }
+    }
+
     return 'menu';
 }
 
 /**
- * Updates the browser address bar with `?level=<levelId>` (and optional `page=levels`)
- * without reloading the page.
+ * Keeps the address bar clean:
+ * - In-game (`'game'`): `?level=<levelId>`
+ * - Menu / other screens: `/` (no query params)
  */
 export function setLevelIdInUrl(
     levelId: number,
@@ -468,14 +491,17 @@ export function setLevelIdInUrl(
     }
 
     const url = new URL(window.location.href);
-    const nextLevel = String(levelId);
-    const nextPage = page;
+    const nextLevel = page === 'game' ? String(levelId) : null;
     const alreadyMatches =
         url.searchParams.get('level') === nextLevel &&
-        url.searchParams.get('page') === nextPage;
+        !url.searchParams.has('page');
 
-    url.searchParams.set('level', nextLevel);
-    url.searchParams.set('page', nextPage);
+    url.searchParams.delete('page');
+    if (nextLevel !== null) {
+        url.searchParams.set('level', nextLevel);
+    } else {
+        url.searchParams.delete('level');
+    }
 
     if (replace || alreadyMatches) {
         window.history.replaceState({ levelId, page }, '', url.toString());

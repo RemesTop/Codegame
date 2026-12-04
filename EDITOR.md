@@ -58,7 +58,7 @@ When you press Spacebar:
 * Any currently running `start()` or `update()` execution (including an active `sleep()`) is stopped immediately.
 * The robot twitches with a brief light flash and is **stunned for 0.5 seconds**. While stunned, movement is stopped temporarily and code execution waits, just like `sleep(500)`.
 * After the 0.5-second stun finishes, your `signal()` function runs (and can use `sleep()` and any robot commands).
-* Once `signal()` finishes, normal `update()` ticks resume and `signal()` has a **1-second cooldown** before it can be triggered again.
+* Once `signal()` finishes, normal `update()` ticks resume and `signal()` has a **0.1-second cooldown** before it can be triggered again.
 
 ```javascript
 let direction = "right";
@@ -109,7 +109,7 @@ Shoots a sensor ray from the character in a chosen direction. Distances use the 
 * **With `maxDistance`:** Returns `true` if a matching tile or object is within `maxDistance` units, or `false` otherwise. The fading white line is only drawn when it returns `true`.
 
 * **`angle`** (optional, default `0`): Direction in degrees. `0` points straight right, `90` points straight up, `180` points straight left, and `270` points straight down. Negative numbers wrap clockwise from `360` (for example, `-20` becomes `340`, pointing slightly downward to the right), and numbers above `360` wrap around (for example, `370` becomes `10`).
-* **`type`** (optional, default `'any'`): What you want to detect. Supported types are `'any'` (first tile or object), `'ground'` (solid tiles, jump-through platforms, intact glass platforms, ramps, and the left/right edges of the level), `'platform'` (jump-through and intact glass platforms), `'glass'` (intact breakable glass platforms only), `'jump-pad'` (spring jump pads), `'danger'` (hazard tiles), `'key'` (uncollected keys), `'door'` (locked doors), and `'goal'` (the level goal).
+* **`type`** (optional, default `'any'`): What you want to detect. Supported types are `'any'` (first tile or object), `'ground'` (solid tiles, jump-through platforms, intact glass platforms, ramps, and the left/right edges of the level), `'wall'` (only things that block the robot: solid tiles, ramps, level edges, and closed doors, but not platforms it can jump through; `'solid'` works too. Hovering a solid tile only shows `'ground'`, but `'wall'` finds it as well), `'platform'` (jump-through and intact glass platforms), `'glass'` (intact breakable glass platforms only), `'jump-pad'` (spring jump pads), `'danger'` (hazard tiles), `'key'` (uncollected keys), `'door'` (locked doors), and `'goal'` (the level goal).
 * **`maxDistance`** (optional): Maximum distance in units (1 tile = 10). When provided, `detect()` returns `true` or `false` instead of a number.
 
 Example:
@@ -118,7 +118,7 @@ let wallDist;
 track(wallDist);
 
 function update() {
-  wallDist = detect(0, 'ground'); // distance in units (1 tile = 10), or undefined
+  wallDist = detect(0, 'wall'); // distance in units (1 tile = 10), or undefined
   if (detect(-20, 'ground', 20)) { // true if ground is within 2 tiles at -20 degrees
     jump();
   }
@@ -137,12 +137,12 @@ Returns an object `{ x, y }` with the character's current velocity in units per 
 
 ### `isTouching(type)`
 Returns `true` if the character is currently touching a surface of the given type, or `false` otherwise.
-* **`type`** (optional, default `'ground'`): Supported values are `'ground'` (any walkable floor, ramp, or platform), `'wall'` (left or right wall/door), `'left'`, `'right'`, `'ceiling'`, `'platform'` (one-way or intact glass platform), `'glass'` (intact glass platform), and `'any'`.
+* **`type`** (optional, default `'ground'`): Supported values are `'ground'` (any walkable floor, ramp, or platform under the robot's feet), `'wall'` (any solid tile, closed door, or level edge touching the left or right side), `'left'`, `'right'`, `'ceiling'`, `'platform'` (one-way or intact glass platform), `'glass'` (intact glass platform), and `'any'`.
 
 Example:
 ```javascript
 function update() {
-  if (isTouching('ground') && detect(0, 'ground', 15)) {
+  if (isTouching('ground') && detect(0, 'wall', 15)) {
     jump();
   }
   if (hasKey() && getPosition().x < 200) {
