@@ -1,4 +1,4 @@
-import * as Phaser from 'phaser';
+import * as Phaser from "phaser";
 
 export interface ParallaxConfig {
     skyTextureKey: string;
@@ -26,8 +26,8 @@ export interface ParallaxConfig {
 }
 
 export const DEFAULT_PARALLAX_CONFIG: ParallaxConfig = {
-    skyTextureKey: 'bg-sky',
-    cityTextureKey: 'bg-city',
+    skyTextureKey: "bg-sky",
+    cityTextureKey: "bg-city",
     skyFactorX: 0.15,
     skyFactorY: 0.1,
     cityFactorX: 0.45,
@@ -72,10 +72,17 @@ export class ParallaxBackground {
             return;
         }
 
-        const { viewWidth, viewHeight, offsetX, offsetY } = this.getViewportMetrics();
+        const { viewWidth, viewHeight, offsetX, offsetY } =
+            this.getViewportMetrics();
 
         this.skyLayer = scene.add
-            .tileSprite(offsetX, offsetY, viewWidth, viewHeight, this.config.skyTextureKey)
+            .tileSprite(
+                offsetX,
+                offsetY,
+                viewWidth,
+                viewHeight,
+                this.config.skyTextureKey,
+            )
             .setOrigin(0, 0)
             .setScrollFactor(0)
             .setDepth(-20)
@@ -87,7 +94,13 @@ export class ParallaxBackground {
         this.skySourceHeight = this.skyLayer.frame?.height || 768;
 
         this.cityLayer = scene.add
-            .tileSprite(offsetX, offsetY, viewWidth, 768, this.config.cityTextureKey)
+            .tileSprite(
+                offsetX,
+                offsetY,
+                viewWidth,
+                768,
+                this.config.cityTextureKey,
+            )
             .setOrigin(0, 0)
             .setScrollFactor(0)
             .setDepth(-10)
@@ -103,9 +116,9 @@ export class ParallaxBackground {
 
     private applyLayerBlur(
         layer: Phaser.GameObjects.TileSprite,
-        strength: number
+        strength: number,
     ): void {
-        if (strength > 0 && typeof layer.enableFilters === 'function') {
+        if (strength > 0 && typeof layer.enableFilters === "function") {
             layer.enableFilters();
             layer.filters?.internal?.addBlur(0, 2, 2, strength);
         }
@@ -123,18 +136,18 @@ export class ParallaxBackground {
 
         this.skyTravelY = Math.min(
             Math.round(scrollRangeY * this.config.skyFactorY),
-            this.config.maxSkyTravelY
+            this.config.maxSkyTravelY,
         );
         this.cityTravelY = Math.min(
             Math.round(scrollRangeY * this.config.cityFactorY),
-            this.config.maxCityTravelY
+            this.config.maxCityTravelY,
         );
 
         const skyHeight = viewHeight + this.skyTravelY;
         // Scale uniformly so non-square/widescreen sky textures (e.g. 1280x720) keep their aspect ratio
         const skyScale = Math.max(
             viewWidth / this.skySourceWidth,
-            skyHeight / this.skySourceHeight
+            skyHeight / this.skySourceHeight,
         );
         this.skyScaleX = skyScale;
         this.skyLayer.x = offsetX;
@@ -142,7 +155,9 @@ export class ParallaxBackground {
         this.skyLayer.setTileScale(skyScale, skyScale);
 
         this.cityScaleX = viewWidth / this.citySourceWidth;
-        this.cityDisplayHeight = Math.round(this.citySourceHeight * this.cityScaleX);
+        this.cityDisplayHeight = Math.round(
+            this.citySourceHeight * this.cityScaleX,
+        );
         this.cityLayer.x = offsetX;
         this.cityLayer.setSize(viewWidth, this.cityDisplayHeight);
         this.cityLayer.setTileScale(this.cityScaleX, this.cityScaleX);
@@ -161,7 +176,8 @@ export class ParallaxBackground {
         if (!cam) return;
 
         const { viewHeight, offsetY } = this.getViewportMetrics();
-        const { minScrollX, maxScrollX, minScrollY, scrollRangeY } = this.getScrollBounds();
+        const { minScrollX, maxScrollX, minScrollY, scrollRangeY } =
+            this.getScrollBounds();
 
         // Clamp camera scroll so transient unclamped values (e.g. right after centerOn)
         // never cause a 1-frame background jump/flicker
@@ -177,12 +193,19 @@ export class ParallaxBackground {
         // Vertical parallax: smooth bounded vertical shift (no vertical wrapping)
         const tY =
             scrollRangeY > 0
-                ? Phaser.Math.Clamp((cam.scrollY - minScrollY) / scrollRangeY, 0, 1)
+                ? Phaser.Math.Clamp(
+                      (cam.scrollY - minScrollY) / scrollRangeY,
+                      0,
+                      1,
+                  )
                 : 1;
 
         this.skyLayer.y = offsetY + (tY === 0 ? 0 : -tY * this.skyTravelY);
         this.cityLayer.y =
-            offsetY + viewHeight - this.cityDisplayHeight + (1 - tY) * this.cityTravelY;
+            offsetY +
+            viewHeight -
+            this.cityDisplayHeight +
+            (1 - tY) * this.cityTravelY;
     }
 
     private getViewportMetrics(): {
@@ -211,8 +234,13 @@ export class ParallaxBackground {
         scrollRangeY: number;
     } {
         const cam = this.scene.cameras?.main;
-        if (!cam || typeof cam.getBounds !== 'function') {
-            return { minScrollX: 0, maxScrollX: 0, minScrollY: 0, scrollRangeY: 0 };
+        if (!cam || typeof cam.getBounds !== "function") {
+            return {
+                minScrollX: 0,
+                maxScrollX: 0,
+                minScrollY: 0,
+                scrollRangeY: 0,
+            };
         }
 
         const bounds = cam.getBounds();
@@ -223,9 +251,15 @@ export class ParallaxBackground {
         const displayHalfH = (cam.height / zoom) * 0.5;
 
         const minScrollX = bounds.x - halfW + displayHalfW;
-        const maxScrollX = Math.max(minScrollX, bounds.right - halfW - displayHalfW);
+        const maxScrollX = Math.max(
+            minScrollX,
+            bounds.right - halfW - displayHalfW,
+        );
         const minScrollY = bounds.y - halfH + displayHalfH;
-        const maxScrollY = Math.max(minScrollY, bounds.bottom - halfH - displayHalfH);
+        const maxScrollY = Math.max(
+            minScrollY,
+            bounds.bottom - halfH - displayHalfH,
+        );
         return {
             minScrollX,
             maxScrollX,
@@ -241,3 +275,4 @@ export class ParallaxBackground {
         this.cityLayer = null;
     }
 }
+

@@ -1,7 +1,7 @@
-import * as Phaser from 'phaser';
-import { JumpPadManager } from './JumpPadManager';
-import { LevelLoader, LoadedLevel } from './LevelLoader';
-import { Player } from './Player';
+import * as Phaser from "phaser";
+import { JumpPadManager } from "./JumpPadManager";
+import { LevelLoader, LoadedLevel } from "./LevelLoader";
+import { Player } from "./Player";
 
 export interface KeycardEntity {
     sprite: Phaser.GameObjects.Image;
@@ -27,13 +27,13 @@ export interface TeleportBeamBar {
  * both the main Game scene and InstructionDemoScene.
  */
 export function preloadWorldAssets(scene: Phaser.Scene): void {
-    scene.load.setPath('assets');
-    scene.load.image('bg-sky', 'bg_neon_SKY.png');
-    scene.load.image('bg-city', 'bg_blue_CITY.png');
-    scene.load.image('keycard', 'keycard1.png');
-    scene.load.image('door-closed', 'Locked-door-1.png');
-    scene.load.image('door-open', 'Locked-door-2.png');
-    scene.load.image('goal-teleport', 'teleport1.png');
+    scene.load.setPath("assets");
+    scene.load.image("bg-sky", "backgrounds/bg_neon_SKY.png");
+    scene.load.image("bg-city", "backgrounds/bg_blue_CITY.png");
+    scene.load.image("keycard", "/tiles/keycard1.png");
+    scene.load.image("door-closed", "/tiles/Locked-door-1.png");
+    scene.load.image("door-open", "/tiles/Locked-door-2.png");
+    scene.load.image("goal-teleport", "/tiles/teleport1.png");
     Player.preload(scene);
     LevelLoader.preload(scene);
     JumpPadManager.preload(scene);
@@ -45,7 +45,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
 export function spawnGoalTeleportBars(
     scene: Phaser.Scene,
     goalX: number,
-    goalY: number
+    goalY: number,
 ): TeleportBeamBar[] {
     if (!scene.add?.rectangle) return [];
 
@@ -65,7 +65,7 @@ export function spawnGoalTeleportBars(
                 barWidth,
                 barHeight,
                 0x38bdf8,
-                1
+                1,
             )
             .setStrokeStyle(2, 0xffffff, 1)
             .setOrigin(0.5, 0.5)
@@ -80,7 +80,10 @@ export function spawnGoalTeleportBars(
 /**
  * Animates the rising goal teleporter bars.
  */
-export function updateGoalTeleportBars(bars: TeleportBeamBar[], delta: number): void {
+export function updateGoalTeleportBars(
+    bars: TeleportBeamBar[],
+    delta: number,
+): void {
     if (bars.length === 0) return;
 
     const cycleMs = 1400;
@@ -108,14 +111,14 @@ export function destroyGoalTeleportBars(bars: TeleportBeamBar[]): void {
 export function spawnLevelInteractables(
     scene: Phaser.Scene,
     player: Player,
-    loaded: LoadedLevel
+    loaded: LoadedLevel,
 ): { keycards: KeycardEntity[]; doors: DoorEntity[] } {
     const keycards: KeycardEntity[] = [];
     const doors: DoorEntity[] = [];
 
     for (const kc of loaded.keycards) {
         const sprite = scene.add
-            .image(kc.x, kc.y, 'keycard')
+            .image(kc.x, kc.y, "keycard")
             .setOrigin(0.5, 0.5)
             .setDepth(6);
         keycards.push({ sprite, baseY: kc.y, collected: false });
@@ -123,7 +126,7 @@ export function spawnLevelInteractables(
 
     for (const door of loaded.doors) {
         const sprite = scene.physics.add
-            .staticImage(door.x, door.y, 'door-closed')
+            .staticImage(door.x, door.y, "door-closed")
             .setOrigin(0.5, 0.5)
             .setDepth(4);
         sprite.refreshBody();
@@ -139,7 +142,7 @@ export function spawnLevelInteractables(
             sprite,
             undefined,
             () => !entity.isOpen,
-            scene
+            scene,
         );
 
         doors.push(entity);
@@ -153,7 +156,7 @@ export function spawnLevelInteractables(
  */
 export function resetLevelInteractables(
     keycards: KeycardEntity[],
-    doors: DoorEntity[]
+    doors: DoorEntity[],
 ): void {
     for (const kc of keycards) {
         kc.collected = false;
@@ -163,8 +166,9 @@ export function resetLevelInteractables(
 
     for (const door of doors) {
         door.isOpen = false;
-        door.sprite.setTexture('door-closed');
-        const body = door.sprite.body as Phaser.Physics.Arcade.StaticBody | null;
+        door.sprite.setTexture("door-closed");
+        const body = door.sprite
+            .body as Phaser.Physics.Arcade.StaticBody | null;
         if (body) {
             body.enable = true;
         }
@@ -176,7 +180,7 @@ export function resetLevelInteractables(
  */
 export function destroyLevelInteractables(
     keycards: KeycardEntity[],
-    doors: DoorEntity[]
+    doors: DoorEntity[],
 ): void {
     for (const kc of keycards) {
         kc.sprite.destroy();
@@ -191,7 +195,10 @@ export function destroyLevelInteractables(
 /**
  * Animates uncollected keycards with a gentle vertical bob.
  */
-export function updateKeycardBob(keycards: KeycardEntity[], time: number): void {
+export function updateKeycardBob(
+    keycards: KeycardEntity[],
+    time: number,
+): void {
     for (const kc of keycards) {
         if (!kc.collected) {
             kc.sprite.setY(kc.baseY + Math.sin(time / 350) * 6);
@@ -208,7 +215,7 @@ export function getHoveredTypesAt(
     worldY: number,
     goalMarker: Phaser.GameObjects.Image | null,
     keycards: KeycardEntity[],
-    doors: DoorEntity[]
+    doors: DoorEntity[],
 ): string[] {
     const types: string[] = [];
     const addType = (t: string) => {
@@ -216,18 +223,18 @@ export function getHoveredTypesAt(
     };
 
     if (goalMarker?.getBounds().contains(worldX, worldY)) {
-        addType('goal');
+        addType("goal");
     }
 
     for (const kc of keycards) {
         if (!kc.collected && kc.sprite.getBounds().contains(worldX, worldY)) {
-            addType('key');
+            addType("key");
         }
     }
 
     for (const door of doors) {
         if (!door.isOpen && door.sprite.getBounds().contains(worldX, worldY)) {
-            addType('door');
+            addType("door");
         }
     }
 
@@ -249,21 +256,21 @@ export function getHoveredTypesAt(
                 level.ceilingRampLeftGids.has(tile.index) ||
                 level.ceilingRampRightGids.has(tile.index)
             ) {
-                addType('ground');
+                addType("ground");
             } else if (level.oneWayGids?.has(tile.index)) {
-                addType('platform');
-                addType('ground');
+                addType("platform");
+                addType("ground");
             } else if (
                 level.glassGids?.has(tile.index) &&
                 tile.visible !== false
             ) {
-                addType('glass');
-                addType('platform');
-                addType('ground');
+                addType("glass");
+                addType("platform");
+                addType("ground");
             } else if (level.jumpPadGids?.has(tile.index)) {
-                addType('jump-pad');
+                addType("jump-pad");
             } else if (level.dangerGids?.has(tile.index)) {
-                addType('danger');
+                addType("danger");
             }
         }
     }
@@ -276,7 +283,7 @@ export function getHoveredTypesAt(
  */
 export function isPlayerTouchingDangerTile(
     player: Player | null | undefined,
-    level: LoadedLevel | null | undefined
+    level: LoadedLevel | null | undefined,
 ): boolean {
     if (!player || !level || !level.dangerGids || level.dangerGids.size === 0) {
         return false;
@@ -313,7 +320,7 @@ export function isPlayerTouchingDangerTile(
             top,
             width,
             height + topExtend,
-            { isNotEmpty: true }
+            { isNotEmpty: true },
         );
         for (const tile of tiles) {
             if (!level.dangerGids.has(tile.index)) continue;
@@ -330,3 +337,4 @@ export function isPlayerTouchingDangerTile(
 
     return false;
 }
+
