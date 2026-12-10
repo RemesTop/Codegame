@@ -44,6 +44,7 @@ function App() {
     recordBestTimeRef.current = recordBestTime;
 
     const [isRunning, setIsRunning] = useState<boolean>(false);
+    const [isLevelLoading, setIsLevelLoading] = useState<boolean>(true);
     const [elapsedMs, setElapsedMs] = useState<number>(0);
     const [isLevelComplete, setIsLevelComplete] = useState<boolean>(false);
     const [isNewBestTime, setIsNewBestTime] = useState<boolean>(false);
@@ -164,11 +165,21 @@ function App() {
             );
         };
 
+        const onLevelLoading = () => {
+            setIsLevelLoading(true);
+        };
+
+        const onLevelReady = () => {
+            setIsLevelLoading(false);
+        };
+
         EventBus.on("code-started", onCodeStarted);
         EventBus.on("code-stopped", onCodeStopped);
         EventBus.on("code-error", onCodeError);
         EventBus.on("level-complete", onLevelComplete);
         EventBus.on("pointer-coords", onPointerCoords);
+        EventBus.on("level-loading", onLevelLoading);
+        EventBus.on("level-ready", onLevelReady);
 
         return () => {
             EventBus.removeListener("code-started", onCodeStarted);
@@ -176,6 +187,8 @@ function App() {
             EventBus.removeListener("code-error", onCodeError);
             EventBus.removeListener("level-complete", onLevelComplete);
             EventBus.removeListener("pointer-coords", onPointerCoords);
+            EventBus.removeListener("level-loading", onLevelLoading);
+            EventBus.removeListener("level-ready", onLevelReady);
         };
     }, []);
 
@@ -330,6 +343,10 @@ function App() {
                     <div className="game-header" />
                     <div className="game-stage">
                         <PhaserGame ref={phaserRef} />
+                        <div
+                            className={`level-loading-overlay${isLevelLoading ? ' is-visible' : ''}`}
+                            aria-hidden={!isLevelLoading}
+                        />
                         {isLevelComplete && (
                             <div className="modal-overlay">
                                 <div className="modal level-complete-modal">

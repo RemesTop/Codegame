@@ -763,8 +763,19 @@ export function compilePlayerCode(
     return script;
 }
 
+interface TimerHandle {
+    remove: (dispatchCallback?: boolean) => void;
+}
+
+interface FixedTimerEntry {
+    dueAtMs: number;
+    intervalMs?: number;
+    callback: () => void;
+    cancelled: boolean;
+}
+
 interface PendingDelay {
-    timer: Phaser.Time.TimerEvent | null | undefined;
+    timer: TimerHandle | null | undefined;
     reject: (err: Error) => void;
 }
 
@@ -785,12 +796,15 @@ export class CodeRunner {
     private isSignalOnCooldown: boolean = false;
     private activeSleepCount: number = 0;
     private pendingDelays: Set<PendingDelay> = new Set();
-    private signalCooldownTimer: Phaser.Time.TimerEvent | null | undefined = null;
+    private signalCooldownTimer: TimerHandle | null | undefined = null;
     private currentRunId: number = 0;
     private currentExecId: number = 0;
     private playerUpdateFn: (() => Promise<void> | void) | null = null;
     private playerSignalFn: (() => Promise<void> | void) | null = null;
-    private codeTimer: Phaser.Time.TimerEvent | null = null;
+    private codeTimer: TimerHandle | null = null;
+    private readonly useFixedStepClock: boolean;
+    private simTimeMs: number = 0;
+    private fixedTimers: FixedTimerEntry[] = [];
     private readonly tickIntervalMs: number = 100;
     private readonly signalStunDurationMs: number = 500;
     private readonly signalCooldownMs: number = 100;
@@ -800,13 +814,85 @@ export class CodeRunner {
         api: RobotAPI,
         onPostTick?: () => void,
         onSleepStateChange?: (isSleeping: boolean) => void,
-        onStunStateChange?: (isStunned: boolean) => void
+        onStunStateChange?: (isStunned: boolean) => void,
+        useFixedStepClock: boolean = false
     ) {
         this.scene = scene;
         this.api = api;
         this.onPostTick = onPostTick;
         this.onSleepStateChange = onSleepStateChange;
         this.onStunStateChange = onStunStateChange;
+        this.useFixedStepClock = useFixedStepClock;
+    }
+
+    /**
+     * Advances the fixed-step simulation clock by `deltaMs` (called from Arcade Physics WORLD_STEP).
+     * Fires any sleep/stun/cooldown/update timers whose scheduled due time has been reached.
+     */
+    public stepClock(deltaMs: number): void {
+        if (!this.useFixedStepClock || deltaMs <= 0) return;
+        this.simTimeMs += deltaMs;
+
+        const due: FixedTimerEntry[] = [];
+        for (const entry of this.fixedTimers) {
+            if (!entry.cancelled && entry.dueAtMs <= this.simTimeMs + 1e-6) {
+                due.push(entry);
+            }
+        }
+
+        for (const entry of due) {
+            if (entry.cancelled) continue;
+            if (entry.intervalMs !== undefined) {
+                entry.dueAtMs += entry.intervalMs;
+            } else {
+                entry.cancelled = true;
+            }
+            entry.callback();
+        }
+
+        this.fixedTimers = this.fixedTimers.filter((entry) => !entry.cancelled);
+    }
+
+    private scheduleDelay(ms: number, callback: () => void): TimerHandle | null | undefined {
+        if (this.useFixedStepClock) {
+            const entry: FixedTimerEntry = {
+                dueAtMs: this.simTimeMs + ms,
+                callback,
+                cancelled: false,
+            };
+            this.fixedTimers.push(entry);
+            return {
+                remove: () => {
+                    entry.cancelled = true;
+                },
+            };
+        }
+        return this.scene.time.delayedCall(ms, callback);
+    }
+
+    private scheduleLoop(intervalMs: number, callback: () => unknown): TimerHandle {
+        if (this.useFixedStepClock) {
+            const entry: FixedTimerEntry = {
+                dueAtMs: this.simTimeMs + intervalMs,
+                intervalMs,
+                callback: () => {
+                    callback.call(this);
+                },
+                cancelled: false,
+            };
+            this.fixedTimers.push(entry);
+            return {
+                remove: () => {
+                    entry.cancelled = true;
+                },
+            };
+        }
+        return this.scene.time.addEvent({
+            delay: intervalMs,
+            callback,
+            callbackScope: this,
+            loop: true,
+        });
     }
 
     /**
@@ -857,7 +943,7 @@ export class CodeRunner {
             const entry: PendingDelay = { timer: null, reject };
             this.pendingDelays.add(entry);
 
-            entry.timer = this.scene.time.delayedCall(safeMs, () => {
+            entry.timer = this.scheduleDelay(safeMs, () => {
                 this.pendingDelays.delete(entry);
 
                 // If runId or execId changed while waiting (Stop/Run/signal interrupt), abort immediately
@@ -887,7 +973,7 @@ export class CodeRunner {
             const entry: PendingDelay = { timer: null, reject };
             this.pendingDelays.add(entry);
 
-            entry.timer = this.scene.time.delayedCall(ms, () => {
+            entry.timer = this.scheduleDelay(ms, () => {
                 this.pendingDelays.delete(entry);
 
                 if (this.currentRunId !== runId || this.currentExecId !== execId) {
@@ -902,18 +988,13 @@ export class CodeRunner {
 
     private ensureUpdateTimerStarted(): void {
         if (!this.playerUpdateFn || this.codeTimer) return;
-        this.codeTimer = this.scene.time.addEvent({
-            delay: this.tickIntervalMs,
-            callback: this.executeTick,
-            callbackScope: this,
-            loop: true,
-        });
+        this.codeTimer = this.scheduleLoop(this.tickIntervalMs, this.executeTick);
     }
 
     private startSignalCooldown(runId: number): void {
         this.signalCooldownTimer?.remove?.(false);
         this.isSignalOnCooldown = true;
-        this.signalCooldownTimer = this.scene.time.delayedCall(
+        this.signalCooldownTimer = this.scheduleDelay(
             this.signalCooldownMs,
             () => {
                 if (this.currentRunId !== runId) return;
@@ -1103,6 +1184,8 @@ export class CodeRunner {
             this.codeTimer.remove();
             this.codeTimer = null;
         }
+        this.simTimeMs = 0;
+        this.fixedTimers = [];
         this.playerUpdateFn = null;
         this.playerSignalFn = null;
     }

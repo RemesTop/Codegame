@@ -531,6 +531,24 @@ body {
     z-index: 1000;
 }
 
+.level-loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: #120c22;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 900;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+}
+
+.level-loading-overlay.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
 .modal {
     background: var(--bg-indigo);
     color: var(--text-primary);

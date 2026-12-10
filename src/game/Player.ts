@@ -27,7 +27,7 @@ interface CharacterRig {
     bodyParts: Phaser.GameObjects.Image[];
 }
 
-const PLAYER_HITBOX_WIDTH = 62;
+const PLAYER_HITBOX_WIDTH = 60;
 const PLAYER_HITBOX_HEIGHT = 112;
 const PLAYER_RIG_GROUND_OFFSET_Y = 4;
 
@@ -172,35 +172,35 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
         // 1. Determine target horizontal velocity (temporarily stopped while stunned)
         let targetVx = 0;
-            if (!this.isStunned) {
-                if (this.movementState === "RIGHT") {
-                    targetVx = this.maxSpeedX;
-                } else if (this.movementState === "LEFT") {
-                    targetVx = -this.maxSpeedX;
-                }
+        if (!this.isStunned) {
+            if (this.movementState === "RIGHT") {
+                targetVx = this.maxSpeedX;
+            } else if (this.movementState === "LEFT") {
+                targetVx = -this.maxSpeedX;
             }
-
-            // 2. Smoothly approach target velocity using acceleration or deceleration
-            const body = this.body as Phaser.Physics.Arcade.Body;
-            if (!body) return;
-
-            let currentVx = body.velocity.x;
-            if (currentVx < targetVx) {
-                const rate =
-                    targetVx === 0 ? this.decelerationX : this.accelerationX;
-                currentVx = Math.min(currentVx + rate * dt, targetVx);
-            } else if (currentVx > targetVx) {
-                const rate =
-                    targetVx === 0 ? this.decelerationX : this.accelerationX;
-                currentVx = Math.max(currentVx - rate * dt, targetVx);
-            }
-
-            this.setVelocityX(currentVx);
-            this.updateStunEffect(delta);
-            this.updateRig(delta, currentVx);
-            this.updateSleepParticles(delta);
-            this.syncAttachments();
         }
+
+        // 2. Smoothly approach target velocity using acceleration or deceleration
+        const body = this.body as Phaser.Physics.Arcade.Body;
+        if (!body) return;
+
+        let currentVx = body.velocity.x;
+        if (currentVx < targetVx) {
+            const rate =
+                targetVx === 0 ? this.decelerationX : this.accelerationX;
+            currentVx = Math.min(currentVx + rate * dt, targetVx);
+        } else if (currentVx > targetVx) {
+            const rate =
+                targetVx === 0 ? this.decelerationX : this.accelerationX;
+            currentVx = Math.max(currentVx - rate * dt, targetVx);
+        }
+
+        this.setVelocityX(currentVx);
+        this.updateStunEffect(delta);
+        this.updateRig(delta, currentVx);
+        this.updateSleepParticles(delta);
+        this.syncAttachments();
+    }
 
     /**
      * Assembles the 8 body-part sprites into a layered cutout rig anchored at

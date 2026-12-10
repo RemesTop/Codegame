@@ -539,3 +539,43 @@ test('triggerSignal can interrupt a sleeping signal() once the 100ms cooldown ex
   expect(api.moveLeft).toHaveBeenCalledTimes(2);
   expect(api.moveRight).toHaveBeenCalledTimes(1);
 });
+
+test('fixed-step clock fires sleep() and update() on exact 60Hz step boundaries', async () => {
+  const runner = new CodeRunner(scene, api, undefined, undefined, undefined, true);
+  const runPromise = runner.run(`
+    function start() {
+      moveRight();
+      sleep(100);
+      jump();
+    }
+    function update() {
+      moveLeft();
+    }
+  `);
+
+  expect(api.moveRight).toHaveBeenCalledTimes(1);
+  expect(api.jump).not.toHaveBeenCalled();
+
+  const stepMs = 1000 / 60;
+  // 5 steps = 83.33ms -> still sleeping
+  for (let i = 0; i < 5; i++) {
+    runner.stepClock(stepMs);
+  }
+  await Promise.resolve();
+  expect(api.jump).not.toHaveBeenCalled();
+
+  // 6th step = 100.0ms -> sleep finishes and update loop starts
+  runner.stepClock(stepMs);
+  await runPromise;
+  expect(api.jump).toHaveBeenCalledTimes(1);
+  expect(api.moveLeft).not.toHaveBeenCalled();
+
+  // Next 6 steps = 100.0ms -> first update() tick fires
+  for (let i = 0; i < 6; i++) {
+    runner.stepClock(stepMs);
+  }
+  await Promise.resolve();
+  expect(api.moveLeft).toHaveBeenCalledTimes(1);
+
+  runner.stop();
+});

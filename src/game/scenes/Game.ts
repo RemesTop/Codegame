@@ -111,13 +111,14 @@ export class Game extends Phaser.Scene {
                 this.hud.registerTrack(label, valueOrGetter),
         };
 
-        // Initialize CodeRunner with scene, API, post-tick HUD refresh, sleep particle, and signal stun callbacks
+        // Initialize CodeRunner with scene, API, post-tick HUD refresh, sleep particle, signal stun callbacks, and fixed-step clock
         this.codeRunner = new CodeRunner(
             this,
             api,
             () => this.hud.evaluateTrackedVariables(),
             (isSleeping: boolean) => this.player?.setSleeping(isSleeping),
-            (isStunned: boolean) => this.player?.setStunned(isStunned)
+            (isStunned: boolean) => this.player?.setStunned(isStunned),
+            true
         );
 
         // --- Preview Camera Panning / Scrolling (active while frozen before Run) ---
@@ -173,6 +174,7 @@ export class Game extends Phaser.Scene {
         const generation = ++this.loadGeneration;
         this.isLoadingLevel = true;
         this.pendingRunCode = null;
+        EventBus.emit('level-loading', levelId);
         this.freezeSimulation();
         this.cancelDeathSequence();
         this.cancelResetTransition();
@@ -200,6 +202,7 @@ export class Game extends Phaser.Scene {
             if (generation === this.loadGeneration && this.sys.isActive()) {
                 this.isLoadingLevel = false;
                 this.pendingRunCode = null;
+                EventBus.emit('level-ready', levelId);
                 const msg = err instanceof Error ? err.message : String(err);
                 EventBus.emit('code-error', `Failed to load Level ${levelId}: ${msg}`);
             }
@@ -262,6 +265,7 @@ export class Game extends Phaser.Scene {
         this.parallaxBg?.configureForCamera();
 
         this.isLoadingLevel = false;
+        EventBus.emit('level-ready', levelId);
 
         // If Run was pressed while the level JSON was still loading, start it now
         if (this.pendingRunCode !== null) {
@@ -587,7 +591,8 @@ export class Game extends Phaser.Scene {
 
     /**
      * Phaser's internal render & physics loop running at ~60fps.
-     * Frozen until Run is pressed; delegates player kinematics to Player.update().
+     * Frozen until Run is pressed; delegates player kinematics to Player.update()
+     * and advances CodeRunner's simulation clock with the same frame delta.
      */
     update(time: number, delta: number) {
         this.parallaxBg?.update();
@@ -600,6 +605,7 @@ export class Game extends Phaser.Scene {
         if (!this.isSimulating || !this.player) return;
         this.player.update(delta);
         this.jumpPads?.checkPlayerLaunch(this.player);
+        this.codeRunner?.stepClock?.(Math.min(delta, 50));
         this.checkKeycardPickups();
         this.updateDoors();
         if (this.checkDangerTouched()) return;
@@ -1093,6 +1099,13 @@ export class Game extends Phaser.Scene {
         this.resetLevelInteractables();
         this.player.reset();
         this.hud.reset();
+        // Reset Phaser's leftover physics step accumulator (_elapsed) so runs start at 0ms phase
+        const worldWithElapsed = this.physics?.world as unknown as {
+            _elapsed?: number;
+        } | null;
+        if (worldWithElapsed && typeof worldWithElapsed._elapsed === 'number') {
+            worldWithElapsed._elapsed = 0;
+        }
         this.resumeSimulation();
         this.codeRunner.run(rawCode);
     }
