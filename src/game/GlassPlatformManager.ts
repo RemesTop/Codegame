@@ -1,7 +1,7 @@
-import * as Phaser from 'phaser';
-import { LoadedLevel } from './LevelLoader';
+import * as Phaser from "phaser";
+import { LoadedLevel } from "./LevelLoader";
 
-export type GlassPlatformStatus = 'intact' | 'cracking' | 'broken';
+export type GlassPlatformStatus = "intact" | "cracking" | "broken";
 
 interface GlassPlatformEntry {
     tile: Phaser.Tilemaps.Tile;
@@ -40,6 +40,10 @@ const SHEEN_CYCLE_MS = 8000;
 const SHEEN_SWEEP_MS = 520;
 const GLASS_SLAB_TOP_OFFSET = 3;
 const GLASS_SLAB_HEIGHT = 18;
+const GLASS_PLATFORM_BREAK_SFX = {
+    key: "glass-platform-break-sfx",
+    path: "sound/Platform_break.wav",
+};
 
 /**
  * Manages breakable jump-through glass platform tiles (TilesetV1 local index 39):
@@ -51,24 +55,40 @@ const GLASS_SLAB_HEIGHT = 18;
  * - Reset: restores all glass tiles intact on Stop, Run, or Death/Reset.
  */
 export class GlassPlatformManager {
-    private platformsByTile = new Map<Phaser.Tilemaps.Tile, GlassPlatformEntry>();
+    public static preload(scene: Phaser.Scene): void {
+        if (
+            scene?.load?.audio &&
+            !scene.cache?.audio?.exists?.(GLASS_PLATFORM_BREAK_SFX.key)
+        ) {
+            scene.load.audio(
+                GLASS_PLATFORM_BREAK_SFX.key,
+                GLASS_PLATFORM_BREAK_SFX.path,
+            );
+        }
+    }
+    private platformsByTile = new Map<
+        Phaser.Tilemaps.Tile,
+        GlassPlatformEntry
+    >();
     private platforms: GlassPlatformEntry[] = [];
     private shards: GlassShard[] = [];
     private fxGraphics: Phaser.GameObjects.Graphics | null = null;
     private sheenTimeMs: number = 0;
     private readonly crackDurationMs: number;
 
+    private readonly scene: Phaser.Scene;
+
     constructor(
         scene: Phaser.Scene,
         level: LoadedLevel,
-        crackDurationMs: number = CRACK_DURATION_MS
+        crackDurationMs: number = CRACK_DURATION_MS,
     ) {
         this.crackDurationMs = crackDurationMs;
-
+        this.scene = scene;
         const glassGids = level.glassGids;
         if (glassGids && glassGids.size > 0) {
             for (const layer of level.collidingLayers) {
-                if (typeof layer.forEachTile !== 'function') continue;
+                if (typeof layer.forEachTile !== "function") continue;
                 layer.forEachTile((tile) => {
                     if (!tile || !glassGids.has(tile.index)) return;
                     const left = tile.getLeft();
@@ -81,12 +101,13 @@ export class GlassPlatformManager {
                         top,
                         width: width > 0 ? width : 64,
                         height: height > 0 ? height : 64,
-                        status: 'intact',
+                        status: "intact",
                         elapsedMs: 0,
                         impactRatioX: 0.5,
                         wasPlayerStanding: false,
                         fleckTimerMs: 0,
-                        sheenOffsetMs: ((tile.x * 230 + tile.y * 170) % SHEEN_CYCLE_MS),
+                        sheenOffsetMs:
+                            (tile.x * 230 + tile.y * 170) % SHEEN_CYCLE_MS,
                     };
                     this.platforms.push(entry);
                     this.platformsByTile.set(tile, entry);
@@ -106,7 +127,7 @@ export class GlassPlatformManager {
      */
     public notifySteppedOn(
         contactedTiles: Phaser.Tilemaps.Tile[],
-        playerCenterX: number
+        playerCenterX: number,
     ): void {
         const contactedSet = new Set(contactedTiles);
 
@@ -114,8 +135,8 @@ export class GlassPlatformManager {
             const isStandingNow = contactedSet.has(entry.tile);
             entry.wasPlayerStanding = isStandingNow;
 
-            if (isStandingNow && entry.status === 'intact') {
-                entry.status = 'cracking';
+            if (isStandingNow && entry.status === "intact") {
+                entry.status = "cracking";
                 entry.elapsedMs = 0;
                 entry.fleckTimerMs = 0;
                 const ratio = (playerCenterX - entry.left) / entry.width;
@@ -131,7 +152,7 @@ export class GlassPlatformManager {
      */
     public notifyJumpOff(): void {
         for (const entry of this.platforms) {
-            if (entry.status === 'cracking' && entry.wasPlayerStanding) {
+            if (entry.status === "cracking" && entry.wasPlayerStanding) {
                 this.shatter(entry);
             }
             entry.wasPlayerStanding = false;
@@ -141,8 +162,15 @@ export class GlassPlatformManager {
     /**
      * Advances crack timers, shard physics, and redraws all glass visual effects.
      */
-    public update(delta: number, isSimulating: boolean, isPaused: boolean = false): void {
-        if (isPaused || (this.platforms.length === 0 && this.shards.length === 0)) {
+    public update(
+        delta: number,
+        isSimulating: boolean,
+        isPaused: boolean = false,
+    ): void {
+        if (
+            isPaused ||
+            (this.platforms.length === 0 && this.shards.length === 0)
+        ) {
             return;
         }
 
@@ -150,7 +178,7 @@ export class GlassPlatformManager {
 
         if (isSimulating) {
             for (const entry of this.platforms) {
-                if (entry.status !== 'cracking') continue;
+                if (entry.status !== "cracking") continue;
 
                 entry.elapsedMs += delta;
                 entry.fleckTimerMs += delta;
@@ -189,7 +217,7 @@ export class GlassPlatformManager {
      */
     public reset(): void {
         for (const entry of this.platforms) {
-            entry.status = 'intact';
+            entry.status = "intact";
             entry.elapsedMs = 0;
             entry.fleckTimerMs = 0;
             entry.wasPlayerStanding = false;
@@ -202,7 +230,9 @@ export class GlassPlatformManager {
     /**
      * Returns the current status of a tracked glass tile (primarily for unit tests).
      */
-    public getStatus(tile: Phaser.Tilemaps.Tile): GlassPlatformStatus | undefined {
+    public getStatus(
+        tile: Phaser.Tilemaps.Tile,
+    ): GlassPlatformStatus | undefined {
         return this.platformsByTile.get(tile)?.status;
     }
 
@@ -215,15 +245,25 @@ export class GlassPlatformManager {
     }
 
     private shatter(entry: GlassPlatformEntry): void {
-        if (entry.status === 'broken') return;
-        entry.status = 'broken';
+        if (entry.status === "broken") return;
+        entry.status = "broken";
         entry.wasPlayerStanding = false;
         entry.tile.visible = false;
         this.spawnShatterShards(entry);
+
+        if (this.scene.cache?.audio?.exists?.(GLASS_PLATFORM_BREAK_SFX.key)) {
+            this.scene.sound?.play(GLASS_PLATFORM_BREAK_SFX.key, {
+                volume: 0.5,
+                rate: 2.0,
+                seek: 0.8,
+                detune: Phaser.Math.Between(-150, 150),
+            });
+        }
     }
 
     private spawnCrackFlecks(entry: GlassPlatformEntry, count: number): void {
-        const slabBottom = entry.top + GLASS_SLAB_TOP_OFFSET + GLASS_SLAB_HEIGHT;
+        const slabBottom =
+            entry.top + GLASS_SLAB_TOP_OFFSET + GLASS_SLAB_HEIGHT;
         for (let i = 0; i < count; i++) {
             const t = 0.15 + Math.random() * 0.7;
             const size = 2.5 + Math.random() * 2;
@@ -254,7 +294,8 @@ export class GlassPlatformManager {
 
         for (let i = 0; i < shardCount; i++) {
             const frac = (i + 0.5) / shardCount;
-            const x = entry.left + frac * entry.width + (Math.random() - 0.5) * 6;
+            const x =
+                entry.left + frac * entry.width + (Math.random() - 0.5) * 6;
             const y = slabTop + Math.random() * GLASS_SLAB_HEIGHT;
             const spread = (frac - 0.5) * 150 + (Math.random() - 0.5) * 60;
             const w = 5 + Math.random() * 6;
@@ -264,16 +305,16 @@ export class GlassPlatformManager {
             const points =
                 i % 2 === 0
                     ? [
-                        { x: -w * 0.6, y: -h * 0.5 },
-                        { x: w * 0.7, y: -h * 0.2 },
-                        { x: 0, y: h * 0.7 },
-                    ]
+                          { x: -w * 0.6, y: -h * 0.5 },
+                          { x: w * 0.7, y: -h * 0.2 },
+                          { x: 0, y: h * 0.7 },
+                      ]
                     : [
-                        { x: -w * 0.5, y: -h * 0.4 },
-                        { x: w * 0.5, y: -h * 0.6 },
-                        { x: w * 0.6, y: h * 0.4 },
-                        { x: -w * 0.3, y: h * 0.5 },
-                    ];
+                          { x: -w * 0.5, y: -h * 0.4 },
+                          { x: w * 0.5, y: -h * 0.6 },
+                          { x: w * 0.6, y: h * 0.4 },
+                          { x: -w * 0.3, y: h * 0.5 },
+                      ];
 
             this.shards.push({
                 x,
@@ -298,9 +339,9 @@ export class GlassPlatformManager {
         gfx.clear();
 
         for (const entry of this.platforms) {
-            if (entry.status === 'intact') {
+            if (entry.status === "intact") {
                 this.drawIdleSheen(gfx, entry);
-            } else if (entry.status === 'cracking') {
+            } else if (entry.status === "cracking") {
                 this.drawCrackingOverlay(gfx, entry);
             }
         }
@@ -329,9 +370,10 @@ export class GlassPlatformManager {
 
     private drawIdleSheen(
         gfx: Phaser.GameObjects.Graphics,
-        entry: GlassPlatformEntry
+        entry: GlassPlatformEntry,
     ): void {
-        const cyclePos = (this.sheenTimeMs + entry.sheenOffsetMs) % SHEEN_CYCLE_MS;
+        const cyclePos =
+            (this.sheenTimeMs + entry.sheenOffsetMs) % SHEEN_CYCLE_MS;
         if (cyclePos > SHEEN_SWEEP_MS) return;
 
         const progress = cyclePos / SHEEN_SWEEP_MS;
@@ -339,9 +381,11 @@ export class GlassPlatformManager {
         const slabBottom = slabTop + GLASS_SLAB_HEIGHT - 2;
         const slant = 10;
         const barWidth = 10;
-        const sweepX = entry.left - barWidth + progress * (entry.width + barWidth + slant);
+        const sweepX =
+            entry.left - barWidth + progress * (entry.width + barWidth + slant);
 
-        const clampX = (x: number) => Math.max(entry.left + 2, Math.min(entry.left + entry.width - 2, x));
+        const clampX = (x: number) =>
+            Math.max(entry.left + 2, Math.min(entry.left + entry.width - 2, x));
         const x1 = clampX(sweepX);
         const x2 = clampX(sweepX + barWidth);
         const x3 = clampX(sweepX + barWidth - slant);
@@ -362,7 +406,7 @@ export class GlassPlatformManager {
 
     private drawCrackingOverlay(
         gfx: Phaser.GameObjects.Graphics,
-        entry: GlassPlatformEntry
+        entry: GlassPlatformEntry,
     ): void {
         const progress = Math.min(1, entry.elapsedMs / this.crackDurationMs);
         const amplitude = 1.2 + progress * 1.8;
@@ -375,7 +419,8 @@ export class GlassPlatformManager {
         const originX = left + entry.width * entry.impactRatioX;
 
         // Stress glow + brief impact flash on initial landing
-        const flashAlpha = entry.elapsedMs < 130 ? (1 - entry.elapsedMs / 130) * 0.65 : 0;
+        const flashAlpha =
+            entry.elapsedMs < 130 ? (1 - entry.elapsedMs / 130) * 0.65 : 0;
         const stressAlpha = 0.14 + progress * 0.22 + flashAlpha;
         gfx.fillStyle(0xe0faff, Math.min(0.85, stressAlpha));
         gfx.fillRect(left + 2, slabTop, entry.width - 4, GLASS_SLAB_HEIGHT);
@@ -392,7 +437,10 @@ export class GlassPlatformManager {
                 { x: originX, y: slabTop },
                 { x: originX + 7, y: slabTop + 7 },
                 { x: originX + 17, y: slabMidY + 3 },
-                { x: Math.min(left + entry.width - 4, originX + 27), y: slabBottom },
+                {
+                    x: Math.min(left + entry.width - 4, originX + 27),
+                    y: slabBottom,
+                },
             ],
             [
                 { x: originX, y: slabTop + 2 },
@@ -410,15 +458,24 @@ export class GlassPlatformManager {
                     { x: Math.max(left + 4, originX - 16), y: slabBottom },
                 ],
                 [
-                    { x: Math.min(left + entry.width - 6, originX + 14), y: slabTop + 1 },
-                    { x: Math.min(left + entry.width - 8, originX + 24), y: slabMidY - 1 },
-                    { x: Math.min(left + entry.width - 4, originX + 18), y: slabBottom },
+                    {
+                        x: Math.min(left + entry.width - 6, originX + 14),
+                        y: slabTop + 1,
+                    },
+                    {
+                        x: Math.min(left + entry.width - 8, originX + 24),
+                        y: slabMidY - 1,
+                    },
+                    {
+                        x: Math.min(left + entry.width - 4, originX + 18),
+                        y: slabBottom,
+                    },
                 ],
                 [
                     { x: left + 10, y: slabMidY },
                     { x: left + entry.width * 0.5, y: slabMidY + 3 },
                     { x: left + entry.width - 10, y: slabMidY - 2 },
-                ]
+                ],
             );
         }
 
@@ -442,3 +499,4 @@ export class GlassPlatformManager {
         }
     }
 }
+

@@ -1,11 +1,11 @@
-import * as Phaser from 'phaser';
-import { LoadedLevel } from './LevelLoader';
+import * as Phaser from "phaser";
+import { LoadedLevel } from "./LevelLoader";
 
 const JUMP_PAD_TEXTURES: ReadonlyArray<{ key: string; path: string }> = [
-    { key: 'jump-pad-base', path: 'tiles/jump-pad-base.png' },
-    { key: 'jump-pad-head', path: 'tiles/jump-pad-head.png' },
-    { key: 'jump-pad-leftarm', path: 'tiles/jump-pad-leftarm.png' },
-    { key: 'jump-pad-rightarm', path: 'tiles/jump-pad-rightarm.png' },
+    { key: "jump-pad-base", path: "tiles/jump-pad-base.png" },
+    { key: "jump-pad-head", path: "tiles/jump-pad-head.png" },
+    { key: "jump-pad-leftarm", path: "tiles/jump-pad-leftarm.png" },
+    { key: "jump-pad-rightarm", path: "tiles/jump-pad-rightarm.png" },
 ];
 
 /**
@@ -21,7 +21,12 @@ const TRIGGER_COOLDOWN_MS = 180;
 const EXTEND_DURATION_MS = 90;
 const HOLD_DURATION_MS = 80;
 const RETRACT_DURATION_MS = 260;
-const TOTAL_ANIM_MS = EXTEND_DURATION_MS + HOLD_DURATION_MS + RETRACT_DURATION_MS;
+const TOTAL_ANIM_MS =
+    EXTEND_DURATION_MS + HOLD_DURATION_MS + RETRACT_DURATION_MS;
+const JUMP_PAD_SFX = {
+    key: "jump-pad-sfx",
+    path: "sound/Jump_pad.wav",
+};
 
 interface JumpPadEntity {
     tile: Phaser.Tilemaps.Tile;
@@ -55,29 +60,39 @@ export class JumpPadManager {
      * Expects `scene.load.setPath('assets')` to already be configured.
      */
     public static preload(scene: Phaser.Scene): void {
-        if (!scene?.load?.image) return;
-        for (const tex of JUMP_PAD_TEXTURES) {
-            if (!scene.textures?.exists?.(tex.key)) {
-                scene.load.image(tex.key, tex.path);
+        if (scene?.load?.image) {
+            for (const tex of JUMP_PAD_TEXTURES) {
+                if (!scene.textures?.exists?.(tex.key)) {
+                    scene.load.image(tex.key, tex.path);
+                }
             }
         }
+
+        if (
+            scene?.load?.audio &&
+            !scene.cache?.audio?.exists?.(JUMP_PAD_SFX.key)
+        ) {
+            scene.load.audio(JUMP_PAD_SFX.key, JUMP_PAD_SFX.path);
+        }
     }
+    private readonly scene: Phaser.Scene;
 
     constructor(scene: Phaser.Scene, level: LoadedLevel) {
+        this.scene = scene;
         const jumpPadGids = level.jumpPadGids;
         if (!jumpPadGids || jumpPadGids.size === 0) {
             return;
         }
 
         const hasSprites =
-            typeof scene.add?.image === 'function' &&
-            Boolean(scene.textures?.exists?.('jump-pad-base')) &&
-            Boolean(scene.textures?.exists?.('jump-pad-head')) &&
-            Boolean(scene.textures?.exists?.('jump-pad-leftarm')) &&
-            Boolean(scene.textures?.exists?.('jump-pad-rightarm'));
+            typeof scene.add?.image === "function" &&
+            Boolean(scene.textures?.exists?.("jump-pad-base")) &&
+            Boolean(scene.textures?.exists?.("jump-pad-head")) &&
+            Boolean(scene.textures?.exists?.("jump-pad-leftarm")) &&
+            Boolean(scene.textures?.exists?.("jump-pad-rightarm"));
 
         for (const layer of level.collidingLayers) {
-            if (typeof layer.forEachTile !== 'function') continue;
+            if (typeof layer.forEachTile !== "function") continue;
 
             layer.forEachTile((tile) => {
                 if (!tile || !jumpPadGids.has(tile.index)) return;
@@ -99,19 +114,19 @@ export class JumpPadManager {
                     const armPivotY = top + height * ARM_PIVOT_Y_RATIO;
 
                     rightArm = scene.add
-                        .image(centerX, armPivotY, 'jump-pad-rightarm')
+                        .image(centerX, armPivotY, "jump-pad-rightarm")
                         .setOrigin(0.5, ARM_PIVOT_Y_RATIO)
                         .setDepth(6);
                     leftArm = scene.add
-                        .image(centerX, armPivotY, 'jump-pad-leftarm')
+                        .image(centerX, armPivotY, "jump-pad-leftarm")
                         .setOrigin(0.5, ARM_PIVOT_Y_RATIO)
                         .setDepth(6.1);
                     head = scene.add
-                        .image(centerX, centerY, 'jump-pad-head')
+                        .image(centerX, centerY, "jump-pad-head")
                         .setOrigin(0.5, 0.5)
                         .setDepth(6.2);
                     base = scene.add
-                        .image(centerX, centerY, 'jump-pad-base')
+                        .image(centerX, centerY, "jump-pad-base")
                         .setOrigin(0.5, 0.5)
                         .setDepth(6.3);
                 }
@@ -179,6 +194,10 @@ export class JumpPadManager {
                 pad.isAnimating = true;
                 pad.animElapsedMs = 0;
                 this.applyExtension(pad, 0.35);
+
+                if (this.scene.cache?.audio?.exists?.(JUMP_PAD_SFX.key)) {
+                    this.scene.sound?.play(JUMP_PAD_SFX.key, { volume: 0.3 });
+                }
                 return true;
             }
         }
@@ -206,16 +225,23 @@ export class JumpPadManager {
                 const t = pad.animElapsedMs / EXTEND_DURATION_MS;
                 const eased = 1 - Math.pow(1 - t, 3);
                 this.applyExtension(pad, eased * 1.08);
-            } else if (pad.animElapsedMs <= EXTEND_DURATION_MS + HOLD_DURATION_MS) {
+            } else if (
+                pad.animElapsedMs <=
+                EXTEND_DURATION_MS + HOLD_DURATION_MS
+            ) {
                 // Settle from overshoot 1.08 -> 1.0
-                const t = (pad.animElapsedMs - EXTEND_DURATION_MS) / HOLD_DURATION_MS;
+                const t =
+                    (pad.animElapsedMs - EXTEND_DURATION_MS) / HOLD_DURATION_MS;
                 this.applyExtension(pad, 1.08 - 0.08 * t);
             } else if (pad.animElapsedMs < TOTAL_ANIM_MS) {
                 // Smoothly retract 1.0 -> 0
                 const t =
-                    (pad.animElapsedMs - EXTEND_DURATION_MS - HOLD_DURATION_MS) /
+                    (pad.animElapsedMs -
+                        EXTEND_DURATION_MS -
+                        HOLD_DURATION_MS) /
                     RETRACT_DURATION_MS;
-                const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+                const eased =
+                    t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
                 this.applyExtension(pad, 1 - eased);
             } else {
                 pad.isAnimating = false;
@@ -267,3 +293,4 @@ export class JumpPadManager {
         pad.rightArm?.setVisible(showArms);
     }
 }
+

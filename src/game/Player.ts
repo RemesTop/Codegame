@@ -48,6 +48,9 @@ const PLAYER_PART_TEXTURES: ReadonlyArray<{ key: string; path: string }> = [
     { key: "player-leg-back", path: "Player/leg_back.png" },
 ];
 
+const FOOTSTEP_SFX = { key: "footstep-sfx", path: "sound/Footstep.wav" };
+const JUMP_SFX = { key: "jump-sfx", path: "sound/Jump.wav" };
+
 /**
  * Player character entity extending Arcade Sprite.
  * Encapsulates movement state, horizontal kinematics (acceleration/deceleration),
@@ -99,6 +102,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         for (const part of PLAYER_PART_TEXTURES) {
             if (!scene.textures?.exists?.(part.key)) {
                 scene.load.image(part.key, part.path);
+            }
+        }
+        if (scene?.load?.audio) {
+            for (const sfx of [JUMP_SFX, FOOTSTEP_SFX]) {
+                if (!scene.cache?.audio?.exists?.(sfx.key)) {
+                    scene.load.audio(sfx.key, sfx.path);
+                }
             }
         }
     }
@@ -306,127 +316,139 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         const dt = delta / 1000;
         const body = this.body as Phaser.Physics.Arcade.Body | null;
 
-            if (!this.isStunned) {
-                if (this.movementState === "LEFT" || currentVx < -10) {
-                    this.facing = -1;
-                } else if (this.movementState === "RIGHT" || currentVx > 10) {
-                    this.facing = 1;
-                }
+        if (!this.isStunned) {
+            if (this.movementState === "LEFT" || currentVx < -10) {
+                this.facing = -1;
+            } else if (this.movementState === "RIGHT" || currentVx > 10) {
+                this.facing = 1;
             }
+        }
 
-            const onFloor =
-                body && typeof body.onFloor === "function" ? body.onFloor() : true;
-            const vy = body?.velocity?.y ?? 0;
-            const isAirborne = !onFloor || vy < -40;
-            const speedRatio = Math.min(1, Math.abs(currentVx) / this.maxSpeedX);
+        const onFloor =
+            body && typeof body.onFloor === "function" ? body.onFloor() : true;
+        const vy = body?.velocity?.y ?? 0;
+        const isAirborne = !onFloor || vy < -40;
+        const speedRatio = Math.min(1, Math.abs(currentVx) / this.maxSpeedX);
 
-            if (!isAirborne && speedRatio > 0.02) {
-                this.walkPhase = (this.walkPhase ?? 0) + dt * (4 + speedRatio * 10);
+        if (!isAirborne && speedRatio > 0.02) {
+            this.walkPhase = (this.walkPhase ?? 0) + dt * (4 + speedRatio * 10);
+
+            const stepIndex = Math.floor(this.walkPhase / Math.PI);
+            if (stepIndex !== this.lastStepIndex) {
+                this.lastStepIndex = stepIndex;
+                this.playSfx(
+                    FOOTSTEP_SFX.key,
+                    0.15,
+                    Phaser.Math.Between(-120, 120),
+                );
             }
+        }
 
-            let targetLegFront = 0;
-            let targetLegBack = 0;
-            let targetFrontArm = 0;
-            let targetFrontForearm = 0;
-            let targetBackArm = 0;
-            let targetBackForearm = 0;
-            let targetCoreRot = 0;
-            let targetHeadRot = 0;
-            let bodyBobY = 0;
-            let blendRate = 14;
+        let targetLegFront = 0;
+        let targetLegBack = 0;
+        let targetFrontArm = 0;
+        let targetFrontForearm = 0;
+        let targetBackArm = 0;
+        let targetBackForearm = 0;
+        let targetCoreRot = 0;
+        let targetHeadRot = 0;
+        let bodyBobY = 0;
+        let blendRate = 14;
 
-                if (this.isStunned) {
-                    const t = this.stunElapsedMs / 1000;
-                    const decay = Math.max(0, 1 - t * 1.1);
-                    const jolt = Math.sin(t * 52) * decay;
-                    targetLegFront = jolt * 0.08;
-                    targetLegBack = -jolt * 0.08;
-                    targetFrontArm = IDLE_FRONT_ARM_ROT - 0.16 * decay + jolt * 0.2;
-                    targetFrontForearm = IDLE_FRONT_FOREARM_ROT - 0.12 * decay - jolt * 0.15;
-                    targetBackArm = IDLE_BACK_ARM_ROT - 0.14 * decay - jolt * 0.18;
-                    targetBackForearm = IDLE_BACK_FOREARM_ROT - 0.1 * decay + jolt * 0.14;
-                    targetCoreRot = jolt * 0.08;
-                    targetHeadRot = -0.1 * decay + Math.sin(t * 64) * 0.16 * decay;
-                    bodyBobY = Math.abs(jolt) * -2;
-                    blendRate = 28;
-                } else if (isAirborne) {
-                    // Smoothly transition across the jump arc from upward launch (fallBlend=0)
-                    // through apex (fallBlend~0.33) to downward fall (fallBlend=1) without
-                    // ever collapsing back to a flat standing pose at vy=0.
-                    const fallBlend = Math.max(0, Math.min(1, (vy + 200) / 600));
-                    const mix = (riseVal: number, fallVal: number) =>
-                        riseVal + (fallVal - riseVal) * fallBlend;
+        if (this.isStunned) {
+            const t = this.stunElapsedMs / 1000;
+            const decay = Math.max(0, 1 - t * 1.1);
+            const jolt = Math.sin(t * 52) * decay;
+            targetLegFront = jolt * 0.08;
+            targetLegBack = -jolt * 0.08;
+            targetFrontArm = IDLE_FRONT_ARM_ROT - 0.16 * decay + jolt * 0.2;
+            targetFrontForearm =
+                IDLE_FRONT_FOREARM_ROT - 0.12 * decay - jolt * 0.15;
+            targetBackArm = IDLE_BACK_ARM_ROT - 0.14 * decay - jolt * 0.18;
+            targetBackForearm =
+                IDLE_BACK_FOREARM_ROT - 0.1 * decay + jolt * 0.14;
+            targetCoreRot = jolt * 0.08;
+            targetHeadRot = -0.1 * decay + Math.sin(t * 64) * 0.16 * decay;
+            bodyBobY = Math.abs(jolt) * -2;
+            blendRate = 28;
+        } else if (isAirborne) {
+            // Smoothly transition across the jump arc from upward launch (fallBlend=0)
+            // through apex (fallBlend~0.33) to downward fall (fallBlend=1) without
+            // ever collapsing back to a flat standing pose at vy=0.
+            const fallBlend = Math.max(0, Math.min(1, (vy + 200) / 600));
+            const mix = (riseVal: number, fallVal: number) =>
+                riseVal + (fallVal - riseVal) * fallBlend;
 
-                    targetLegFront = mix(-0.68, -0.42);
-                    targetLegBack = mix(0.58, 0.52);
-                    targetFrontArm = mix(-1.25, 0.55);
-                    targetFrontForearm = mix(-0.85, -0.85);
-                    targetBackArm = mix(0.55, -1.2);
-                    targetBackForearm = mix(-0.6, -0.7);
-                    targetCoreRot = mix(-0.06, 0.05);
-                    targetHeadRot = mix(-0.14, 0.08);
-                    bodyBobY = mix(-3, -1);
-                    blendRate = 22;
-                } else if (speedRatio > 0.02) {
-                    // Contralateral run stride
-                    const stride = Math.sin(this.walkPhase) * speedRatio;
-                    targetLegFront = stride * 0.58;
-                    targetLegBack = -stride * 0.58;
-                    targetFrontArm = -stride * 0.55;
-                    targetFrontForearm = Math.max(0, -stride) * -0.28;
-                    targetBackArm = stride * 0.55;
-                    targetBackForearm = Math.max(0, stride) * -0.28;
-                    targetCoreRot = speedRatio * 0.06;
-                    targetHeadRot = speedRatio * 0.04;
-                    bodyBobY = -Math.abs(Math.sin(this.walkPhase)) * 3 * speedRatio;
-                    blendRate = 16;
-                } else {
-                    // Idle: no breathing bob; smoothly relax arms down (hold front arm slightly up if carrying a keycard)
-                    targetFrontArm = this.hasKeycard ? -0.42 : IDLE_FRONT_ARM_ROT;
-                    targetFrontForearm = this.hasKeycard
-                        ? 0.08
-                        : IDLE_FRONT_FOREARM_ROT;
-                    targetBackArm = IDLE_BACK_ARM_ROT;
-                    targetBackForearm = IDLE_BACK_FOREARM_ROT;
-                    blendRate = 7;
-                }
+            targetLegFront = mix(-0.68, -0.42);
+            targetLegBack = mix(0.58, 0.52);
+            targetFrontArm = mix(-1.25, 0.55);
+            targetFrontForearm = mix(-0.85, -0.85);
+            targetBackArm = mix(0.55, -1.2);
+            targetBackForearm = mix(-0.6, -0.7);
+            targetCoreRot = mix(-0.06, 0.05);
+            targetHeadRot = mix(-0.14, 0.08);
+            bodyBobY = mix(-3, -1);
+            blendRate = 22;
+        } else if (speedRatio > 0.02) {
+            // Contralateral run stride
+            const stride = Math.sin(this.walkPhase) * speedRatio;
+            targetLegFront = stride * 0.58;
+            targetLegBack = -stride * 0.58;
+            targetFrontArm = -stride * 0.55;
+            targetFrontForearm = Math.max(0, -stride) * -0.28;
+            targetBackArm = stride * 0.55;
+            targetBackForearm = Math.max(0, stride) * -0.28;
+            targetCoreRot = speedRatio * 0.06;
+            targetHeadRot = speedRatio * 0.04;
+            bodyBobY = -Math.abs(Math.sin(this.walkPhase)) * 3 * speedRatio;
+            blendRate = 16;
+        } else {
+            // Idle: no breathing bob; smoothly relax arms down (hold front arm slightly up if carrying a keycard)
+            targetFrontArm = this.hasKeycard ? -0.42 : IDLE_FRONT_ARM_ROT;
+            targetFrontForearm = this.hasKeycard
+                ? 0.08
+                : IDLE_FRONT_FOREARM_ROT;
+            targetBackArm = IDLE_BACK_ARM_ROT;
+            targetBackForearm = IDLE_BACK_FOREARM_ROT;
+            blendRate = 7;
+        }
 
-                const blend = Math.min(1, 1 - Math.exp(-blendRate * dt));
-                const lerp = (cur: number, target: number) =>
-                    cur + (target - cur) * blend;
+        const blend = Math.min(1, 1 - Math.exp(-blendRate * dt));
+        const lerp = (cur: number, target: number) =>
+            cur + (target - cur) * blend;
 
-                this.rig.legFront.rotation = lerp(
-                    this.rig.legFront.rotation,
-                    targetLegFront,
-                );
-                this.rig.legBack.rotation = lerp(
-                    this.rig.legBack.rotation,
-                    targetLegBack,
-                );
-                this.rig.frontArm.rotation = lerp(
-                    this.rig.frontArm.rotation,
-                    targetFrontArm,
-                );
-                this.rig.frontForearm.rotation = lerp(
-                    this.rig.frontForearm.rotation,
-                    targetFrontForearm,
-                );
-                this.rig.backArm.rotation = lerp(
-                    this.rig.backArm.rotation,
-                    targetBackArm,
-                );
-                this.rig.backForearm.rotation = lerp(
-                    this.rig.backForearm.rotation,
-                    targetBackForearm,
-                );
-                this.rig.core.rotation = lerp(this.rig.core.rotation, targetCoreRot);
-                this.rig.head.rotation = lerp(this.rig.head.rotation, targetHeadRot);
+        this.rig.legFront.rotation = lerp(
+            this.rig.legFront.rotation,
+            targetLegFront,
+        );
+        this.rig.legBack.rotation = lerp(
+            this.rig.legBack.rotation,
+            targetLegBack,
+        );
+        this.rig.frontArm.rotation = lerp(
+            this.rig.frontArm.rotation,
+            targetFrontArm,
+        );
+        this.rig.frontForearm.rotation = lerp(
+            this.rig.frontForearm.rotation,
+            targetFrontForearm,
+        );
+        this.rig.backArm.rotation = lerp(
+            this.rig.backArm.rotation,
+            targetBackArm,
+        );
+        this.rig.backForearm.rotation = lerp(
+            this.rig.backForearm.rotation,
+            targetBackForearm,
+        );
+        this.rig.core.rotation = lerp(this.rig.core.rotation, targetCoreRot);
+        this.rig.head.rotation = lerp(this.rig.head.rotation, targetHeadRot);
 
-                this.rig.core.y = -54 + bodyBobY;
-                this.rig.head.y = -66 + bodyBobY * 1.15;
-                this.rig.frontArm.y = -54 + bodyBobY;
-                this.rig.backArm.y = -58 + bodyBobY;
-            }
+        this.rig.core.y = -54 + bodyBobY;
+        this.rig.head.y = -66 + bodyBobY * 1.15;
+        this.rig.frontArm.y = -54 + bodyBobY;
+        this.rig.backArm.y = -58 + bodyBobY;
+    }
 
     private resetRigPose(): void {
         if (!this.rig) return;
@@ -459,16 +481,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             const bottomY = body
                 ? body.position.y + body.height
                 : this.y +
-                (this.displayHeight || this.height || PLAYER_HITBOX_HEIGHT) /
-                2;
+                  (this.displayHeight || this.height || PLAYER_HITBOX_HEIGHT) /
+                      2;
             const facing = this.facing ?? 1;
             const scale = this.rigScale ?? 0.96;
             this.rig.root.setPosition(
                 Math.round(this.x + this.stunTwitchOffsetX),
                 Math.round(
                     bottomY +
-                    PLAYER_RIG_GROUND_OFFSET_Y +
-                    this.stunTwitchOffsetY,
+                        PLAYER_RIG_GROUND_OFFSET_Y +
+                        this.stunTwitchOffsetY,
                 ),
             );
             this.rig.root.setScale(facing * scale, scale);
@@ -582,11 +604,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         const tintColor = (r << 16) | (g << 8) | b;
         const addMode = Phaser.TintModes?.ADD;
 
-        const targets: Array<Phaser.GameObjects.Image | Phaser.Physics.Arcade.Sprite> =
-            this.rig ? this.rig.bodyParts : [this];
+        const targets: Array<
+            Phaser.GameObjects.Image | Phaser.Physics.Arcade.Sprite
+        > = this.rig ? this.rig.bodyParts : [this];
 
         for (const part of targets) {
-            if (addMode !== undefined && typeof part.setTintMode === "function") {
+            if (
+                addMode !== undefined &&
+                typeof part.setTintMode === "function"
+            ) {
                 part.setTintMode(addMode);
             }
             if (typeof part.setTint === "function") {
@@ -596,8 +622,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     private clearStunTint(): void {
-        const targets: Array<Phaser.GameObjects.Image | Phaser.Physics.Arcade.Sprite> =
-            this.rig ? this.rig.bodyParts : [this];
+        const targets: Array<
+            Phaser.GameObjects.Image | Phaser.Physics.Arcade.Sprite
+        > = this.rig ? this.rig.bodyParts : [this];
 
         for (const part of targets) {
             if (typeof part.clearTint === "function") {
@@ -715,6 +742,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         const body = this.body as Phaser.Physics.Arcade.Body | null;
         if (body && body.onFloor()) {
             this.setVelocityY(-this.jumpVelocityY);
+            this.playSfx(JUMP_SFX.key, 0.5);
         }
     }
 
@@ -735,6 +763,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.sleepParticleCooldownMs = 0;
         this.clearSleepParticles();
         this.setHasKeycard(false);
+        this.lastStepIndex = 0;
         if (typeof this.setAlpha === "function") {
             this.setAlpha(1);
         } else {
@@ -763,6 +792,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.heldKeycardSprite?.destroy();
         this.heldKeycardSprite = null;
         super.destroy(fromScene);
+    }
+
+    private lastStepIndex: number = 0;
+
+    private playSfx(key: string, volume: number, detune: number = 0): void {
+        if (this.scene?.cache?.audio?.exists?.(key)) {
+            this.scene.sound?.play(key, { volume, detune });
+        }
     }
 }
 
