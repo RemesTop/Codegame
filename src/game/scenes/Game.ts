@@ -1,20 +1,20 @@
-import * as Phaser from 'phaser';
-import { EventBus } from '../EventBus';
-import { GameHUD } from '../GameHUD';
-import { CodeRunner, RobotAPI } from '../CodeRunner';
-import { Player } from '../Player';
-import { LevelLoader, LoadedLevel } from '../LevelLoader';
+import * as Phaser from "phaser";
+import { EventBus } from "../EventBus";
+import { GameHUD } from "../GameHUD";
+import { CodeRunner, RobotAPI } from "../CodeRunner";
+import { Player } from "../Player";
+import { LevelLoader, LoadedLevel } from "../LevelLoader";
 import {
     getLevelDefinition,
     getLevelIdFromUrl,
     loadLevelMapData,
     TiledMapJson,
-} from '../Levels/levels';
-import { TilemapCollider } from '../TilemapCollider';
-import { GlassPlatformManager } from '../GlassPlatformManager';
-import { JumpPadManager } from '../JumpPadManager';
-import { DetectObjectTarget, pixelsToUnits, Raycaster } from '../Raycaster';
-import { ParallaxBackground } from '../ParallaxBackground';
+} from "../Levels/levels";
+import { TilemapCollider } from "../TilemapCollider";
+import { GlassPlatformManager } from "../GlassPlatformManager";
+import { JumpPadManager } from "../JumpPadManager";
+import { DetectObjectTarget, pixelsToUnits, Raycaster } from "../Raycaster";
+import { ParallaxBackground } from "../ParallaxBackground";
 import {
     destroyGoalTeleportBars,
     destroyLevelInteractables,
@@ -29,7 +29,16 @@ import {
     TeleportBeamBar,
     updateGoalTeleportBars,
     updateKeycardBob,
-} from '../WorldHelpers';
+} from "../WorldHelpers";
+
+// Constants for sfx
+const DANGER_SFX = { key: "danger-sfx", path: "sound/Danger_hit.wav" };
+const GOAL_SFX = { key: "goal-sfx", path: "sound/Goal_teleport.wav" };
+const KEYCARD_SFX = { key: "keycard-sfx", path: "sound/Key_obtain.wav" };
+const DOOR_UNLOCK_SFX = {
+    key: "door-unlock-sfx",
+    path: "sound/Door_unlock_open.wav",
+};
 
 export class Game extends Phaser.Scene {
     private player!: Player;
@@ -72,11 +81,21 @@ export class Game extends Phaser.Scene {
     private parallaxBg: ParallaxBackground | null = null;
 
     constructor() {
-        super('Game');
+        super("Game");
     }
 
     preload() {
         preloadWorldAssets(this);
+        for (const sfx of [
+            DANGER_SFX,
+            GOAL_SFX,
+            KEYCARD_SFX,
+            DOOR_UNLOCK_SFX,
+        ]) {
+            if (!this.cache.audio.exists(sfx.key)) {
+                this.load.audio(sfx.key, sfx.path);
+            }
+        }
     }
 
     create() {
@@ -118,7 +137,7 @@ export class Game extends Phaser.Scene {
             () => this.hud.evaluateTrackedVariables(),
             (isSleeping: boolean) => this.player?.setSleeping(isSleeping),
             (isStunned: boolean) => this.player?.setStunned(isStunned),
-            true
+            true,
         );
 
         // --- Preview Camera Panning / Scrolling (active while frozen before Run) ---
@@ -131,21 +150,21 @@ export class Game extends Phaser.Scene {
         this.setupSignalControls();
 
         // --- Phaser <-> React Communication ---
-        EventBus.on('run-code', this.handleRunCode, this);
-        EventBus.on('stop-code', this.handleStopCode, this);
-        EventBus.on('pause-code', this.handlePauseCode, this);
-        EventBus.on('resume-code', this.handleResumeCode, this);
-        EventBus.on('load-level', this.handleLoadLevel, this);
-        EventBus.on('code-error', this.freezeSimulation, this);
+        EventBus.on("run-code", this.handleRunCode, this);
+        EventBus.on("stop-code", this.handleStopCode, this);
+        EventBus.on("pause-code", this.handlePauseCode, this);
+        EventBus.on("resume-code", this.handleResumeCode, this);
+        EventBus.on("load-level", this.handleLoadLevel, this);
+        EventBus.on("code-error", this.freezeSimulation, this);
 
         // Clean up when this scene is destroyed or restarted
         this.events.on(Phaser.Scenes.Events.SHUTDOWN, () => {
-            EventBus.off('run-code', this.handleRunCode, this);
-            EventBus.off('stop-code', this.handleStopCode, this);
-            EventBus.off('pause-code', this.handlePauseCode, this);
-            EventBus.off('resume-code', this.handleResumeCode, this);
-            EventBus.off('load-level', this.handleLoadLevel, this);
-            EventBus.off('code-error', this.freezeSimulation, this);
+            EventBus.off("run-code", this.handleRunCode, this);
+            EventBus.off("stop-code", this.handleStopCode, this);
+            EventBus.off("pause-code", this.handlePauseCode, this);
+            EventBus.off("resume-code", this.handleResumeCode, this);
+            EventBus.off("load-level", this.handleLoadLevel, this);
+            EventBus.off("code-error", this.freezeSimulation, this);
             this.handleStopCode(true);
             this.parallaxBg?.destroy();
             this.parallaxBg = null;
@@ -164,7 +183,7 @@ export class Game extends Phaser.Scene {
             this.currentLevel = null;
         });
 
-        EventBus.emit('current-scene-ready', this);
+        EventBus.emit("current-scene-ready", this);
     }
 
     /**
@@ -174,7 +193,7 @@ export class Game extends Phaser.Scene {
         const generation = ++this.loadGeneration;
         this.isLoadingLevel = true;
         this.pendingRunCode = null;
-        EventBus.emit('level-loading', levelId);
+        EventBus.emit("level-loading", levelId);
         this.freezeSimulation();
         this.cancelDeathSequence();
         this.cancelResetTransition();
@@ -202,9 +221,12 @@ export class Game extends Phaser.Scene {
             if (generation === this.loadGeneration && this.sys.isActive()) {
                 this.isLoadingLevel = false;
                 this.pendingRunCode = null;
-                EventBus.emit('level-ready', levelId);
+                EventBus.emit("level-ready", levelId);
                 const msg = err instanceof Error ? err.message : String(err);
-                EventBus.emit('code-error', `Failed to load Level ${levelId}: ${msg}`);
+                EventBus.emit(
+                    "code-error",
+                    `Failed to load Level ${levelId}: ${msg}`,
+                );
             }
             return;
         }
@@ -218,13 +240,13 @@ export class Game extends Phaser.Scene {
         const loaded = LevelLoader.loadDefinition(
             this,
             { ...definition, mapData },
-            `level-map-${levelId}`
+            `level-map-${levelId}`,
         );
         this.currentLevel = loaded;
 
         if (loaded.goal) {
             this.goalMarker = this.add
-                .image(loaded.goal.x, loaded.goal.y, 'goal-teleport')
+                .image(loaded.goal.x, loaded.goal.y, "goal-teleport")
                 .setOrigin(0.5, 0.5)
                 .setScale(2)
                 .setDepth(5);
@@ -246,14 +268,12 @@ export class Game extends Phaser.Scene {
             this.player,
             loaded,
             () =>
-                this.doorEntities
-                    .filter((d) => !d.isOpen)
-                    .map((d) => d.sprite),
+                this.doorEntities.filter((d) => !d.isOpen).map((d) => d.sprite),
             {
                 onGlassContact: (tiles, playerCenterX) =>
                     this.glassPlatforms?.notifySteppedOn(tiles, playerCenterX),
                 onJumpOff: () => this.glassPlatforms?.notifyJumpOff(),
-            }
+            },
         );
         this.spawnLevelInteractables(loaded);
         this.cameras.main.centerOn(loaded.spawn.x, loaded.spawn.y);
@@ -265,7 +285,7 @@ export class Game extends Phaser.Scene {
         this.parallaxBg?.configureForCamera();
 
         this.isLoadingLevel = false;
-        EventBus.emit('level-ready', levelId);
+        EventBus.emit("level-ready", levelId);
 
         // If Run was pressed while the level JSON was still loading, start it now
         if (this.pendingRunCode !== null) {
@@ -289,7 +309,7 @@ export class Game extends Phaser.Scene {
         this.cancelIntroPan();
 
         const cam = this.cameras?.main;
-        if (!cam || typeof cam.getBounds !== 'function' || !this.tweens?.add) {
+        if (!cam || typeof cam.getBounds !== "function" || !this.tweens?.add) {
             return;
         }
 
@@ -301,9 +321,15 @@ export class Game extends Phaser.Scene {
         const displayHalfH = (cam.height / zoom) * 0.5;
 
         const minScrollX = bounds.x - halfW + displayHalfW;
-        const maxScrollX = Math.max(minScrollX, bounds.right - halfW - displayHalfW);
+        const maxScrollX = Math.max(
+            minScrollX,
+            bounds.right - halfW - displayHalfW,
+        );
         const minScrollY = bounds.y - halfH + displayHalfH;
-        const maxScrollY = Math.max(minScrollY, bounds.bottom - halfH - displayHalfH);
+        const maxScrollY = Math.max(
+            minScrollY,
+            bounds.bottom - halfH - displayHalfH,
+        );
 
         const scrollRangeX = maxScrollX - minScrollX;
         const scrollRangeY = maxScrollY - minScrollY;
@@ -317,14 +343,14 @@ export class Game extends Phaser.Scene {
         const duration = Phaser.Math.Clamp(
             Math.round((distance / this.introPanSpeedPxPerSec) * 1000),
             this.introPanMinDurationMs,
-            this.introPanMaxDurationMs
+            this.introPanMaxDurationMs,
         );
 
         if (isHorizontal) {
             const targetY = Phaser.Math.Clamp(
                 spawn.y - halfH,
                 minScrollY,
-                maxScrollY
+                maxScrollY,
             );
             cam.scrollX = maxScrollX;
             cam.scrollY = targetY;
@@ -334,7 +360,7 @@ export class Game extends Phaser.Scene {
                 scrollX: minScrollX,
                 duration,
                 delay: this.introPanDelayMs,
-                ease: 'Sine.easeInOut',
+                ease: "Sine.easeInOut",
                 onComplete: () => {
                     this.introPanTween = null;
                 },
@@ -343,7 +369,7 @@ export class Game extends Phaser.Scene {
             const targetX = Phaser.Math.Clamp(
                 spawn.x - halfW,
                 minScrollX,
-                maxScrollX
+                maxScrollX,
             );
             cam.scrollX = targetX;
             cam.scrollY = minScrollY;
@@ -353,7 +379,7 @@ export class Game extends Phaser.Scene {
                 scrollY: maxScrollY,
                 duration,
                 delay: this.introPanDelayMs,
-                ease: 'Sine.easeInOut',
+                ease: "Sine.easeInOut",
                 onComplete: () => {
                     this.introPanTween = null;
                 },
@@ -378,12 +404,12 @@ export class Game extends Phaser.Scene {
         let lastPointerY = 0;
 
         this.input.on(
-            'wheel',
+            "wheel",
             (
                 _pointer: Phaser.Input.Pointer,
                 _currentlyOver: Phaser.GameObjects.GameObject[],
                 deltaX: number,
-                deltaY: number
+                deltaY: number,
             ) => {
                 if (
                     this.isSimulating ||
@@ -412,10 +438,10 @@ export class Game extends Phaser.Scene {
                     // For horizontal-only levels, map vertical mouse wheel to horizontal scroll
                     this.scrollCameraBy(scaledX !== 0 ? scaledX : scaledY, 0);
                 }
-            }
+            },
         );
 
-        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
             if (
                 this.isSimulating ||
                 this.isDying ||
@@ -429,7 +455,7 @@ export class Game extends Phaser.Scene {
             lastPointerY = pointer.y;
         });
 
-        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+        this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
             if (
                 !isDragging ||
                 this.isSimulating ||
@@ -449,7 +475,7 @@ export class Game extends Phaser.Scene {
             this.scrollCameraBy(dx, dy);
         });
 
-        this.input.on('pointerup', () => {
+        this.input.on("pointerup", () => {
             isDragging = false;
         });
     }
@@ -461,40 +487,46 @@ export class Game extends Phaser.Scene {
     private setupHoverCoordTracking(): void {
         let lastX: number | null = null;
         let lastY: number | null = null;
-        let lastTypesKey: string = '';
+        let lastTypesKey: string = "";
 
         // Keep Phaser's cached canvas bounds in sync with CSS scaling on window resize
         const onWindowResize = () => {
             this.scale.updateBounds();
         };
-        window.addEventListener('resize', onWindowResize);
+        window.addEventListener("resize", onWindowResize);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-            window.removeEventListener('resize', onWindowResize);
+            window.removeEventListener("resize", onWindowResize);
         });
 
-        this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-            const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
+            const worldPoint = this.cameras.main.getWorldPoint(
+                pointer.x,
+                pointer.y,
+            );
             const tileW = this.currentLevel?.map.tileWidth ?? 64;
             const tileH = this.currentLevel?.map.tileHeight ?? 64;
-            const mapHeight = this.currentLevel?.map.heightInPixels ?? this.scale.height;
+            const mapHeight =
+                this.currentLevel?.map.heightInPixels ?? this.scale.height;
             const x = Math.round(pixelsToUnits(worldPoint.x, tileW));
-            const y = Math.round(pixelsToUnits(mapHeight - worldPoint.y, tileH));
+            const y = Math.round(
+                pixelsToUnits(mapHeight - worldPoint.y, tileH),
+            );
             const types = this.getHoveredTypes(worldPoint.x, worldPoint.y);
-            const typesKey = types.join(',');
+            const typesKey = types.join(",");
             if (x !== lastX || y !== lastY || typesKey !== lastTypesKey) {
                 lastX = x;
                 lastY = y;
                 lastTypesKey = typesKey;
-                EventBus.emit('pointer-coords', { x, y, types });
+                EventBus.emit("pointer-coords", { x, y, types });
             }
         });
 
-        this.input.on('gameout', () => {
-            if (lastX !== null || lastY !== null || lastTypesKey !== '') {
+        this.input.on("gameout", () => {
+            if (lastX !== null || lastY !== null || lastTypesKey !== "") {
                 lastX = null;
                 lastY = null;
-                lastTypesKey = '';
-                EventBus.emit('pointer-coords', null);
+                lastTypesKey = "";
+                EventBus.emit("pointer-coords", null);
             }
         });
     }
@@ -509,7 +541,7 @@ export class Game extends Phaser.Scene {
             worldY,
             this.goalMarker,
             this.keycardEntities,
-            this.doorEntities
+            this.doorEntities,
         );
     }
 
@@ -518,22 +550,26 @@ export class Game extends Phaser.Scene {
      * optional signal() function, ignoring keypresses while typing in the code editor.
      */
     private setupSignalControls(): void {
-        if (typeof window === 'undefined') return;
+        if (typeof window === "undefined") return;
 
         const isEditableTarget = (el: EventTarget | null): boolean => {
-            if (!el || typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) {
+            if (
+                !el ||
+                typeof HTMLElement === "undefined" ||
+                !(el instanceof HTMLElement)
+            ) {
                 return false;
             }
             return (
-                el.tagName === 'TEXTAREA' ||
-                el.tagName === 'INPUT' ||
+                el.tagName === "TEXTAREA" ||
+                el.tagName === "INPUT" ||
                 el.isContentEditable ||
-                Boolean(el.closest?.('.monaco-editor'))
+                Boolean(el.closest?.(".monaco-editor"))
             );
         };
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.code !== 'Space' && event.key !== ' ') return;
+            if (event.code !== "Space" && event.key !== " ") return;
             if (event.repeat) return;
             if (
                 !this.isSimulating ||
@@ -557,9 +593,9 @@ export class Game extends Phaser.Scene {
             void this.codeRunner.triggerSignal();
         };
 
-        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener("keydown", onKeyDown);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener("keydown", onKeyDown);
         });
     }
 
@@ -573,12 +609,26 @@ export class Game extends Phaser.Scene {
         const displayHalfH = (cam.height / zoom) * 0.5;
 
         const minScrollX = bounds.x - halfW + displayHalfW;
-        const maxScrollX = Math.max(minScrollX, bounds.right - halfW - displayHalfW);
+        const maxScrollX = Math.max(
+            minScrollX,
+            bounds.right - halfW - displayHalfW,
+        );
         const minScrollY = bounds.y - halfH + displayHalfH;
-        const maxScrollY = Math.max(minScrollY, bounds.bottom - halfH - displayHalfH);
+        const maxScrollY = Math.max(
+            minScrollY,
+            bounds.bottom - halfH - displayHalfH,
+        );
 
-        cam.scrollX = Phaser.Math.Clamp(cam.scrollX + dx, minScrollX, maxScrollX);
-        cam.scrollY = Phaser.Math.Clamp(cam.scrollY + dy, minScrollY, maxScrollY);
+        cam.scrollX = Phaser.Math.Clamp(
+            cam.scrollX + dx,
+            minScrollX,
+            maxScrollX,
+        );
+        cam.scrollY = Phaser.Math.Clamp(
+            cam.scrollY + dy,
+            minScrollY,
+            maxScrollY,
+        );
     }
 
     private followPlayerCamera(): void {
@@ -649,16 +699,26 @@ export class Game extends Phaser.Scene {
         for (const kc of this.keycardEntities) {
             if (kc.collected) continue;
             const keyBounds = kc.sprite.getBounds();
-            if (Phaser.Geom.Intersects.RectangleToRectangle(playerBounds, keyBounds)) {
+            if (
+                Phaser.Geom.Intersects.RectangleToRectangle(
+                    playerBounds,
+                    keyBounds,
+                )
+            ) {
                 kc.collected = true;
                 kc.sprite.setVisible(false);
                 this.player.setHasKeycard(true);
+                this.playSfx(KEYCARD_SFX.key, 0.3);
             }
         }
     }
 
     private updateDoors(): void {
-        if (!this.player || !this.player.hasKeycard || this.doorEntities.length === 0) {
+        if (
+            !this.player ||
+            !this.player.hasKeycard ||
+            this.doorEntities.length === 0
+        ) {
             return;
         }
 
@@ -669,12 +729,14 @@ export class Game extends Phaser.Scene {
             const dy = Math.abs(this.player.y - door.sprite.y);
             if (dx <= this.doorOpenRangeX && dy <= this.doorOpenRangeY) {
                 door.isOpen = true;
-                door.sprite.setTexture('door-open');
-                const body = door.sprite.body as Phaser.Physics.Arcade.StaticBody | null;
+                door.sprite.setTexture("door-open");
+                const body = door.sprite
+                    .body as Phaser.Physics.Arcade.StaticBody | null;
                 if (body) {
                     body.enable = false;
                 }
                 this.player.setHasKeycard(false);
+                this.playSfx(DOOR_UNLOCK_SFX.key);
                 break;
             }
         }
@@ -682,8 +744,8 @@ export class Game extends Phaser.Scene {
 
     private detect(
         angle: number = 0,
-        type: string = 'any',
-        maxDistance?: number
+        type: string = "any",
+        maxDistance?: number,
     ): number | boolean | undefined {
         if (!this.player || !this.currentLevel || !this.raycaster) {
             return maxDistance !== undefined ? false : undefined;
@@ -693,7 +755,7 @@ export class Game extends Phaser.Scene {
         if (this.goalMarker) {
             const bounds = this.goalMarker.getBounds();
             objects.push({
-                type: 'goal',
+                type: "goal",
                 x: bounds.x,
                 y: bounds.y,
                 width: bounds.width,
@@ -705,7 +767,7 @@ export class Game extends Phaser.Scene {
             if (kc.collected) continue;
             const bounds = kc.sprite.getBounds();
             objects.push({
-                type: 'key',
+                type: "key",
                 x: bounds.x,
                 y: bounds.y,
                 width: bounds.width,
@@ -717,7 +779,7 @@ export class Game extends Phaser.Scene {
             if (door.isOpen) continue;
             const bounds = door.sprite.getBounds();
             objects.push({
-                type: 'door',
+                type: "door",
                 x: bounds.x,
                 y: bounds.y,
                 width: bounds.width,
@@ -732,7 +794,7 @@ export class Game extends Phaser.Scene {
             objects,
             angle,
             type,
-            maxDistance
+            maxDistance,
         );
     }
 
@@ -746,7 +808,8 @@ export class Game extends Phaser.Scene {
         }
         const tileW = this.currentLevel?.map.tileWidth ?? 64;
         const tileH = this.currentLevel?.map.tileHeight ?? 64;
-        const mapHeight = this.currentLevel?.map.heightInPixels ?? this.scale.height;
+        const mapHeight =
+            this.currentLevel?.map.heightInPixels ?? this.scale.height;
         return {
             x: Math.round(pixelsToUnits(this.player.x, tileW)),
             y: Math.round(pixelsToUnits(mapHeight - this.player.y, tileH)),
@@ -774,16 +837,16 @@ export class Game extends Phaser.Scene {
      * Checks whether the player is currently touching a surface of the given type:
      * 'ground' (default), 'wall', 'left', 'right', 'ceiling', 'platform', 'glass', or 'any'.
      */
-    private isPlayerTouching(type: string = 'ground'): boolean {
+    private isPlayerTouching(type: string = "ground"): boolean {
         const body = this.player?.body as Phaser.Physics.Arcade.Body | null;
         if (!body) {
             return false;
         }
 
         const normalized =
-            typeof type === 'string' && type.trim() !== ''
+            typeof type === "string" && type.trim() !== ""
                 ? type.trim().toLowerCase()
-                : 'ground';
+                : "ground";
 
         const onGround = body.blocked.down || body.touching.down;
         const onLeft = body.blocked.left || body.touching.left;
@@ -791,36 +854,40 @@ export class Game extends Phaser.Scene {
         const onCeiling = body.blocked.up || body.touching.up;
 
         switch (normalized) {
-            case 'ground':
+            case "ground":
                 return onGround;
-            case 'wall':
+            case "wall":
                 return onLeft || onRight;
-            case 'left':
+            case "left":
                 return onLeft;
-            case 'right':
+            case "right":
                 return onRight;
-            case 'ceiling':
+            case "ceiling":
                 return onCeiling;
-            case 'any':
+            case "any":
                 return onGround || onLeft || onRight || onCeiling;
-            case 'platform':
-            case 'glass': {
+            case "platform":
+            case "glass": {
                 if (!onGround || !this.currentLevel) return false;
-                const { oneWayGids, glassGids, collidingLayers } = this.currentLevel;
+                const { oneWayGids, glassGids, collidingLayers } =
+                    this.currentLevel;
                 for (const layer of collidingLayers) {
                     const tiles = layer.getTilesWithinWorldXY(
                         body.position.x + 2,
                         body.bottom - 2,
                         Math.max(1, body.width - 4),
                         6,
-                        { isNotEmpty: true }
+                        { isNotEmpty: true },
                     );
                     for (const tile of tiles) {
                         if (Math.abs(body.bottom - tile.getTop()) > 4) continue;
-                        const isGlass = glassGids?.has(tile.index) && tile.visible !== false;
+                        const isGlass =
+                            glassGids?.has(tile.index) &&
+                            tile.visible !== false;
                         const isOneWay = oneWayGids?.has(tile.index);
-                        if (normalized === 'glass' && isGlass) return true;
-                        if (normalized === 'platform' && (isOneWay || isGlass)) return true;
+                        if (normalized === "glass" && isGlass) return true;
+                        if (normalized === "platform" && (isOneWay || isGlass))
+                            return true;
                     }
                 }
                 return false;
@@ -853,13 +920,13 @@ export class Game extends Phaser.Scene {
         const mapBottom =
             this.currentLevel?.map?.heightInPixels ??
             this.physics?.world?.bounds?.bottom;
-        if (typeof mapBottom !== 'number') {
+        if (typeof mapBottom !== "number") {
             return null;
         }
 
         const cameraBottom = this.cameras?.main?.getBounds?.()?.bottom;
         const bottomEdge =
-            typeof cameraBottom === 'number'
+            typeof cameraBottom === "number"
                 ? Math.max(mapBottom, cameraBottom)
                 : mapBottom;
 
@@ -882,6 +949,7 @@ export class Game extends Phaser.Scene {
      */
     private triggerPlayerDeath(skipFade: boolean = false): void {
         this.isDying = true;
+        this.playSfx(DANGER_SFX.key);
         this.codeRunner.stop();
         this.player.stopMoving();
         this.player.setVelocity(0, 0);
@@ -889,7 +957,7 @@ export class Game extends Phaser.Scene {
 
         const completeDeathReset = () => {
             this.resetSceneState();
-            EventBus.emit('code-stopped');
+            EventBus.emit("code-stopped");
         };
 
         if (!skipFade && this.tweens?.add) {
@@ -897,7 +965,7 @@ export class Game extends Phaser.Scene {
                 targets: this.player,
                 alpha: 0,
                 duration: this.deathFadeDurationMs,
-                ease: 'Linear',
+                ease: "Linear",
                 onUpdate: () => {
                     this.player.syncHeldKeycardAlpha?.();
                 },
@@ -927,7 +995,10 @@ export class Game extends Phaser.Scene {
      * and a full-viewport solid black middle, so sliding it across the screen fades
      * smoothly to black and back out while hiding the camera and spawn reset snap.
      */
-    private ensureResetFadeTexture(viewWidth: number, feather: number): string | null {
+    private ensureResetFadeTexture(
+        viewWidth: number,
+        feather: number,
+    ): string | null {
         if (!this.textures?.exists || !this.textures?.createCanvas) {
             return null;
         }
@@ -948,10 +1019,10 @@ export class Game extends Phaser.Scene {
         const leftStop = feather / totalWidth;
         const rightStop = (feather + viewWidth) / totalWidth;
 
-        gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        gradient.addColorStop(leftStop, 'rgba(0, 0, 0, 1)');
-        gradient.addColorStop(rightStop, 'rgba(0, 0, 0, 1)');
-        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        gradient.addColorStop(0, "rgba(0, 0, 0, 0)");
+        gradient.addColorStop(leftStop, "rgba(0, 0, 0, 1)");
+        gradient.addColorStop(rightStop, "rgba(0, 0, 0, 1)");
+        gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
 
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, totalWidth, 2);
@@ -1003,7 +1074,7 @@ export class Game extends Phaser.Scene {
             targets: overlay,
             x: midX,
             duration: this.resetSlideHalfDurationMs,
-            ease: 'Quad.easeIn',
+            ease: "Quad.easeIn",
             onComplete: () => {
                 if (!this.isResetting || this.resetOverlay !== overlay) return;
 
@@ -1014,7 +1085,7 @@ export class Game extends Phaser.Scene {
                     targets: overlay,
                     x: endX,
                     duration: this.resetSlideHalfDurationMs,
-                    ease: 'Quad.easeOut',
+                    ease: "Quad.easeOut",
                     onComplete: () => {
                         if (this.resetOverlay !== overlay) return;
                         this.cancelResetTransition();
@@ -1056,16 +1127,22 @@ export class Game extends Phaser.Scene {
 
         const playerBounds = this.player.getBounds();
         const goalBounds = this.goalMarker.getBounds();
-        if (!Phaser.Geom.Intersects.RectangleToRectangle(playerBounds, goalBounds)) {
+        if (
+            !Phaser.Geom.Intersects.RectangleToRectangle(
+                playerBounds,
+                goalBounds,
+            )
+        ) {
             return;
         }
 
+        this.playSfx(GOAL_SFX.key);
         this.codeRunner.stop();
         this.player.stopMoving();
         this.player.setVelocity(0, 0);
         this.freezeSimulation();
-        EventBus.emit('code-stopped');
-        EventBus.emit('level-complete', this.currentLevelId);
+        EventBus.emit("code-stopped");
+        EventBus.emit("level-complete", this.currentLevelId);
     }
 
     private freezeSimulation() {
@@ -1103,7 +1180,7 @@ export class Game extends Phaser.Scene {
         const worldWithElapsed = this.physics?.world as unknown as {
             _elapsed?: number;
         } | null;
-        if (worldWithElapsed && typeof worldWithElapsed._elapsed === 'number') {
+        if (worldWithElapsed && typeof worldWithElapsed._elapsed === "number") {
             worldWithElapsed._elapsed = 0;
         }
         this.resumeSimulation();
@@ -1124,7 +1201,7 @@ export class Game extends Phaser.Scene {
         this.time.paused = false;
         this.codeRunner.stop();
         this.freezeSimulation();
-        EventBus.emit('code-stopped');
+        EventBus.emit("code-stopped");
 
         if (shouldAnimate) {
             this.playResetSlideTransition(() => this.resetSceneState());
@@ -1174,6 +1251,13 @@ export class Game extends Phaser.Scene {
         this.codeRunner.stop();
         this.hud.reset();
         void this.loadLevel(levelId);
-        EventBus.emit('code-stopped');
+        EventBus.emit("code-stopped");
+    }
+
+    private playSfx(key: string, volume: number = 0.5): void {
+        if (this.cache?.audio?.exists?.(key)) {
+            this.sound?.play(key, { volume });
+        }
     }
 }
+

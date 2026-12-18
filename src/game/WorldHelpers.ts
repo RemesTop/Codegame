@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { JumpPadManager } from "./JumpPadManager";
 import { LevelLoader, LoadedLevel } from "./LevelLoader";
 import { Player } from "./Player";
+import { GlassPlatformManager } from "./GlassPlatformManager";
 
 export interface KeycardEntity {
     sprite: Phaser.GameObjects.Image;
@@ -37,6 +38,7 @@ export function preloadWorldAssets(scene: Phaser.Scene): void {
     Player.preload(scene);
     LevelLoader.preload(scene);
     JumpPadManager.preload(scene);
+    GlassPlatformManager.preload(scene);
 }
 
 /**
